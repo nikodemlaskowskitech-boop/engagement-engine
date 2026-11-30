@@ -930,6 +930,9 @@ Read a file's entry before changing that file, and update the entry in the same 
     step starts the engine with {"trigger": "deploy"} (always runs; only the schedule skips when
     nothing is new), waits for that run's run.json, prints result, time, peak memory and
     warnings, and saves it to data/aws_outputs/run.json. tests/after_deploy_test.py.
+    30 Nov 2026: the pull updated deploy.ps1 itself (cdk deploy --all, two stacks), but PowerShell
+    had already read the old script, whose plain "cdk deploy" stopped at two stacks. Now it
+    compares its own hash before and after the pull and, if it changed, starts the new version.
 - `cairnpath_db.py` small inputs as tables (28 Nov 2026): the AWS run at 06:17 failed in flags.py,
   "Out of Memory Error ... 1.7 GiB/1.7 GiB used", while creating account_value. Not the data (a
   normal run peaks near 340 MB): the CRM, the team, the CS history, renewals and the ARR bridge
