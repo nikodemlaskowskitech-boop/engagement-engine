@@ -137,7 +137,33 @@ def cases(account, region):
         ("admin", "kms:Decrypt", key, ALLOW, "control: the admin can still use the key directly", False),
         ("admin", "kms:PutKeyPolicy", key, ALLOW, "control: the admin can still fix the key's policy (no lockout)", False),
     ] + (site_cases() + search_cases(b, i, api_key, key, region) if AWS.get("site") else []) \
-      + (ask_cases(b, i, o, st, api_key, other, signing, key) if AWS.get("ask") else [])
+      + (ask_cases(b, i, o, st, api_key, other, signing, key) if AWS.get("ask") else []) \
+      + (admin_cases(b, i, o, api_key, key, fn) if ADMIN_ON else [])
+
+
+ADMIN_ON = bool(AWS.get("ask") and SETTINGS["admin"].get("email"))    # the CairnpathAdmin stack (30 Nov 2026)
+
+
+def admin_cases(b, i, o, api_key, key, fn):
+    """The admin function (30 Nov 2026): it manages the CS team's logins, so its role keeps the
+    registry, the audit log and the blocked list, reads the counts and the ledgers, and may start
+    the engine. It can't change the Ask box's counts, read the data, erase its own audit log or
+    read a secret. Its role has a fixed name: "invites" here (the human admin is "admin")."""
+    conf, ask = SETTINGS["admin"], SETTINGS["ask"]
+    usage = ask["usage_key"].format(month="2026-11")
+    return [
+        ("invites", "s3:PutObject", f"{b}/{conf['logins_key']}", ALLOW, "control: admin fn: keeps the registry", False),
+        ("invites", "s3:PutObject", f"{b}/{ask['blocked_key']}", ALLOW, "control: admin fn: writes the blocked list", False),
+        ("invites", "s3:GetObject", f"{b}/{usage}", ALLOW, "control: admin fn: reads the Ask box's counts", False),
+        ("invites", "lambda:InvokeFunction", fn("engine_fn"), ALLOW, "control: admin fn: starts the engine (briefs)", False),
+        ("invites", "s3:PutObject", f"{b}/{usage}", DENY, "admin fn: can't change the Ask box's counts", False),
+        ("invites", "s3:DeleteObject", f"{b}/{conf['audit_key']}", DENY, "admin fn: can't erase its own audit log", False),
+        ("invites", "s3:GetObject", f"{b}/{i}crm_accounts.csv", DENY, "admin fn: can't read the inputs", False),
+        ("invites", "s3:GetObject", f"{b}/{o}views_data.json", DENY, "admin fn: can't read the engine's export", False),
+        ("invites", "ssm:GetParameter", api_key, DENY, "admin fn: can't read the API key", False),
+        ("invites", "lambda:InvokeFunction", fn("check_fn"), DENY, "admin fn: no other function", False),
+        ("invites", "kms:Decrypt", key, DENY, "admin fn: can't use the key outside S3", False),
+    ]
 
 
 def ask_cases(b, i, o, st, api_key, other, signing, key):
@@ -221,6 +247,7 @@ def run(cfn, iam, s3, account, region, kms):
     arns = {k: f"arn:aws:iam::{account}:role/{v}" for k, v in names.items()}
     # the admin role (what aws login gives you): its real ARN, path included
     arns["admin"] = iam.get_role(RoleName=AWS["admin_role_names"][0])["Role"]["Arn"]
+    arns["invites"] = f"arn:aws:iam::{account}:role/{SETTINGS['admin']['role_name']}"   # its fixed name
     bucket_policy = s3.get_bucket_policy(Bucket=AWS["bucket"], ExpectedBucketOwner=account)["Policy"]
     site_policy = (s3.get_bucket_policy(Bucket=names["site"], ExpectedBucketOwner=account)["Policy"]
                    if "site" in names else None)

@@ -645,6 +645,26 @@ Read a file's entry before changing that file, and update the entry in the same 
   Built only with [aws] site and site_domain on (26 Nov 2026): infra_test's "site = false" build
   found an Ask API left behind without a site; the live stack (site on) was never affected.
   First deploy 26 Nov 2026: security_check.py 64 of 64.
+- `infra/admin_stack.py` (30 Nov 2026, the Ask box, step 4b): the CairnpathAdmin stack, built by
+  app.py only with the Ask box on and [admin] email in settings.local.toml (the repo is public).
+  Its own user pool (one login, the admin's, made by the deploy: AWS emails a temporary password;
+  MFA required, an authenticator app, no SMS; no sign-up; tokens and refresh an hour), its own
+  domain ([admin] login_prefix), a client for the laptop page only (code flow with PKCE, callback
+  http://localhost:[admin] page_port/), POST /admin behind that pool's JWT, CORS for that page
+  only, throttled ([admin] rate_per_second, burst), an access log without the body. The function
+  (infra/lambdas/admin, bundle.bundle_admin: handler and settings only, boto3 from Lambda) runs
+  one at a time under a role with a fixed name ([admin] role_name): the data bucket's perimeter
+  names it as a string, so the data stack never depends on the admin stack (the admin stack
+  takes the pool, bucket, key and engine from the data stack: CloudFormation exports). Its
+  permissions, by hand: S3 read of state/admin/, state/ask/ and outputs/ai_spend.csv, write of
+  state/admin/ and the blocked list only, list of those prefixes, the key via S3; the team's
+  pool: AdminCreateUser, AdminDisableUser, AdminEnableUser, AdminUserGlobalSignOut, ListUsers
+  (never delete, never a password); lambda:InvokeFunction on the engine. A daily EventBridge rule
+  ([admin] expire_cron) runs the expiry. Outputs: AdminApiUrl, AdminClientId, AdminLoginUrl,
+  AdminRedirect (what admin.py reads, step 4c). deploy.ps1 now runs `cdk deploy --all` (two
+  stacks). infra_test.py: 18 admin checks (built with a stand-in address); security_check.py:
+  11 live questions for the role ("invites"). Couldn't be built in the sandbox (no PyPI): the
+  infra test runs first on the laptop, in deploy.ps1.
 - `infra/lambdas/admin/handler.py` (30 Nov 2026, the Ask box, step 4a: how Nikodem tracks the
   invites and manages access): the admin function, its own stack in 4b (ARCHITECTURE.md O).
   POST /admin {"action": ...}: list (each demo login: who and why, whose page, created, expires,

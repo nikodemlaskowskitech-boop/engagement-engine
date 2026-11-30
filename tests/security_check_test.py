@@ -73,7 +73,8 @@ class FakeKMS:
 
 
 ADMIN_ARN = f"arn:aws:iam::{ACCOUNT}:role/aws-reserved/AccountFullAccessRole"
-EXEMPT = ("CheckInputs", "RunEngine", "SlackListener", "CrawlerRole", "AskServiceRole", "AccountFullAccessRole")
+EXEMPT = ("CheckInputs", "RunEngine", "SlackListener", "CrawlerRole", "AskServiceRole", "AccountFullAccessRole",
+          "cairnpath-admin-fn")
 DATA = ("s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket")
 
 
@@ -132,6 +133,11 @@ class FakeIAM:
                    or ("AskServiceRole" in role and not http and ((action == "s3:GetObject" and res.endswith("/outputs/views_data.json"))
                                                                   or (action in ("s3:GetObject", "s3:PutObject") and "/state/ask/" in res)
                                                                   or (action == "ssm:GetParameter" and "anthropic-api-key" in res)))
+                   or ("cairnpath-admin-fn" in role and not http and (
+                       (action in ("s3:GetObject", "s3:PutObject") and "/state/admin/" in res)
+                       or (action == "s3:GetObject" and "/state/ask/" in res)
+                       or (action == "s3:PutObject" and res.endswith("/state/ask/blocked.json"))
+                       or (action == "lambda:InvokeFunction" and "RunEngine" in res)))
                    or ("SlackListener" in role and ((action == "s3:PutObject" and "/state/clicks/" in res)
                                                     or (action == "ssm:GetParameter" and "/cairnpath/slack-" in res)
                                                     or action == "kms:GenerateDataKey")))
@@ -216,6 +222,27 @@ bad = [r for r in results if not r["ok"]]
 check(len(bad) == sum(r["expected"] == sc.ALLOW for r in results) and all(r["expected"] == sc.ALLOW for r in bad)
       and all("Organizations SCP RegionFloor" in r["decided_by"] for r in bad),
       "questions without a region: every control fails and the report names the SCP that denied them", bad)
+print("\nThe admin function (30 Nov 2026)")
+plain = sc.run(FakeCfn(), FakeIAM(), FakeS3(), ACCOUNT, REGION, FakeKMS())
+check(not any(r["role"] == "invites" for r in plain), "no admin address in settings: no admin questions")
+sc.ADMIN_ON = True
+try:
+    iam = FakeIAM()
+    results = sc.run(FakeCfn(), iam, FakeS3(), ACCOUNT, REGION, FakeKMS())
+    mine = [r for r in results if r["role"] == "invites"]
+    check(len(mine) == 11 and all(r["ok"] for r in results), "admin side on: 11 questions, a correct deployment passes",
+          [r for r in results if not r["ok"]])
+    check(any(k["PolicySourceArn"] == f"arn:aws:iam::{ACCOUNT}:role/cairnpath-admin-fn" for k in iam.asked),
+          "its role asked by its fixed name")
+    for leak, what in ((lambda r, a, res: "admin-fn" in r and a == "s3:PutObject" and "/usage-" in res, "change the Ask box's counts"),
+                       (lambda r, a, res: "admin-fn" in r and a == "s3:DeleteObject", "erase its own audit log"),
+                       (lambda r, a, res: "admin-fn" in r and a == "ssm:GetParameter", "read the API key"),
+                       (lambda r, a, res: "admin-fn" in r and a == "lambda:InvokeFunction", "no other function")):
+        bad = [r for r in sc.run(FakeCfn(), FakeIAM(leak=leak), FakeS3(), ACCOUNT, REGION, FakeKMS()) if not r["ok"]]
+        check(len(bad) == 1 and bad[0]["role"] == "invites" and what in bad[0]["why"], f"an admin function that can {what} is caught", bad)
+finally:
+    sc.ADMIN_ON = False
+
 print("\nThe data perimeter cases")
 iam = FakeIAM()
 results = sc.run(FakeCfn(), iam, FakeS3(), ACCOUNT, REGION, FakeKMS())

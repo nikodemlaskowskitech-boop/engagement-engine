@@ -167,6 +167,18 @@ def bundle_ask(out=None, deps=None):
     return out
 
 
+ADMIN_FILES = ["settings.py", "settings.toml"]     # the admin function: plain Python and boto3 (in Lambda)
+
+
+def bundle_admin(out=None):
+    """The admin function (30 Nov 2026): its handler and the settings, nothing else. No data, no
+    documents, no libraries: it manages logins and reads counts and ledgers."""
+    out = _fresh(out or BUILD / "admin", "admin")
+    for name in ADMIN_FILES:
+        shutil.copy(REPO / name, out)
+    return out
+
+
 def pinned(package):
     """The version requirements.txt pins for a package (one source of truth for laptop and AWS)."""
     text = (REPO / "requirements.txt").read_text(encoding="utf-8")

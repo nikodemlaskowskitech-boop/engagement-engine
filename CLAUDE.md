@@ -307,7 +307,8 @@ One run, in [pipeline] order (laptop: `.\run_all.ps1`; AWS: the engine Lambda):
 
 AWS (`infra/`, CDK): a private KMS-encrypted bucket; upload -> check Lambda ->
 engine Lambda (gated on the check, plus a daily schedule); Slack listener on API
-Gateway; the Ask box (its own API behind the CS team's Cognito sign-in); run alerts (an email
+Gateway; the Ask box (its own API behind the CS team's Cognito sign-in); the admin side (its own
+stack: one login with MFA, POST /admin from a laptop page, demo logins and their audit log); run alerts (an email
 when the engine or the check fails, or a run passes 70% of its memory or time); Athena over outputs/;
 the public demo site on CloudFront; GuardDuty,
 Access Analyzer, Cost Anomaly Detection; a data perimeter in the bucket policy.
@@ -374,7 +375,7 @@ AI:
 - `stories/`: three hand-written account stories and their answer key (tests only).
 
 AWS (run by Nikodem, signed in with `aws login --profile cairnpath`):
-- `infra/`: the CDK app (`app.py`, `data_stack.py`, `bundle.py`, the Lambdas).
+- `infra/`: the CDK app (`app.py`, `data_stack.py`, `admin_stack.py` (the admin's own stack, 30 Nov 2026), `bundle.py`, the Lambdas).
 - `deploy.ps1`: the whole deploy, one command: pull, infra_test (a FAIL deploys nothing), cdk deploy, security_check, then `after_deploy.py` runs the engine on the new code and prints its result, time and memory.
 - `upload.py`: inputs to the bucket, only what changed.
 - `request_briefs.py`: the only way the model runs in AWS.
