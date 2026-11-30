@@ -711,7 +711,17 @@ cost_demo_sizes = [6, 50, 500]
 daily_questions_per_person = 20
 question_chars = 500          # longer is refused before anything runs
 usage_key = "state/ask/usage-{month}.json"   # {login: {day: questions}} per month
+blocked_key = "state/ask/blocked.json"       # logins switched off by the admin: refused at once, before the token runs out
 ledger_key = "state/ask/ai_spend.csv"        # its own ledger: the engine's run overwrites its own
+
+# The admin side (30 Nov 2026, infra/lambdas/admin, admin.py): demo logins for reviewers.
+# Nikodem: the leader's page by default, 14 days, 20 questions a day ([ask] daily_questions_per_person).
+[admin]
+default_person = "leader"     # whose page a new demo login sees (an owner_id from the team, or leader)
+invite_days = 14              # how long a demo login lasts; extend adds this much again
+max_days = 60                 # an extension never takes a login further than this from today
+logins_key = "state/admin/logins.json"       # who each login is for, the note, created, expires, status
+audit_key = "state/admin/audit.jsonl"        # every create, extend, revoke, resend, expiry and brief run, dated
 
 [pipeline]
 # The steps, in the order they depend on each other: the one list run_all.ps1 and the

@@ -111,6 +111,9 @@ def handler(event, context, s3=None, client=None, ssm=None, now=None):
     login, person = claims.get("sub"), claims.get("custom:person")
     if not login or not person:                    # the gateway lets only signed-in calls through: belt and braces
         return _answer(401, {"error": "Sign in first."})
+    # switched off by the admin (30 Nov 2026): refused now, not when the token runs out (up to an hour)
+    if login in json.loads(_read(s3, conf["blocked_key"], b"[]")):
+        return _answer(403, {"error": "This login has been switched off."})
     try:
         body = json.loads(event.get("body") or "{}")
     except ValueError:
