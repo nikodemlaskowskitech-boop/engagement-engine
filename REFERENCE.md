@@ -658,8 +658,12 @@ Read a file's entry before changing that file, and update the entry in the same 
   (a second click confirms), AI spend in AWS against each budget (past 70% marked), the briefs
   button, the record (newest first, in words: the handler now names the login's address on
   every line). Everything from the API is written with textContent, never as HTML.
-  --config and --port are for tests. tests/admin_page_test.js: 29 checks in a real browser with
-  stand-ins for the sign-in page and the API.
+  --config and --port are for tests. tests/admin_page_test.js: 31 checks in a real browser with
+  stand-ins for the sign-in page and the API. 30 Nov 2026, first real sign-in: "Service
+  Unavailable", the logins and spend empty. The page sent its three loading calls at once, and
+  the function runs one at a time (reserved concurrency 1, so the login list is never written by
+  two runs), so AWS turned two away. Now the page queues its calls and retries once after a
+  second if AWS is busy; the test's stand-in API refuses a call while another runs, as AWS does.
 - `infra/admin_stack.py` (30 Nov 2026, the Ask box, step 4b): the CairnpathAdmin stack, built by
   app.py only with the Ask box on and [admin] email in settings.local.toml (the repo is public).
   Its own user pool (one login, the admin's, made by the deploy: AWS emails a temporary password;
