@@ -645,6 +645,21 @@ Read a file's entry before changing that file, and update the entry in the same 
   Built only with [aws] site and site_domain on (26 Nov 2026): infra_test's "site = false" build
   found an Ask API left behind without a site; the live stack (site on) was never affected.
   First deploy 26 Nov 2026: security_check.py 64 of 64.
+- `admin.py` + `admin/` (30 Nov 2026, the Ask box, step 4c): the admin page, on the laptop only.
+  `python admin.py` reads the CairnpathAdmin outputs (needs aws login), serves admin.html,
+  admin.js and admin.css at http://localhost:[admin] page_port/ and opens the browser; the page
+  signs in on the admin pool (code flow with PKCE, the ID token in the tab's sessionStorage for
+  its hour) and calls POST /admin directly. Safe by construction: it listens on 127.0.0.1 only,
+  answers only Host localhost:<port> (DNS rebinding), sends a content policy (its own script and
+  style, connect-src the API and the sign-in page only, no frames, no forms), no-store, and logs
+  nothing (the sign-in code rides in the address). The page: invite (email, who and why,
+  whose page, days; the defaults shown), the logins with a finding first ("n live logins, n not
+  used yet, n asked a question this month"), Extend, Resend (unused invitations only), Revoke
+  (a second click confirms), AI spend in AWS against each budget (past 70% marked), the briefs
+  button, the record (newest first, in words: the handler now names the login's address on
+  every line). Everything from the API is written with textContent, never as HTML.
+  --config and --port are for tests. tests/admin_page_test.js: 29 checks in a real browser with
+  stand-ins for the sign-in page and the API.
 - `infra/admin_stack.py` (30 Nov 2026, the Ask box, step 4b): the CairnpathAdmin stack, built by
   app.py only with the Ask box on and [admin] email in settings.local.toml (the repo is public).
   Its own user pool (one login, the admin's, made by the deploy: AWS emails a temporary password;

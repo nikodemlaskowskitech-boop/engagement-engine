@@ -56,6 +56,17 @@ Every change is checked twice: the page offers only what the role allows, and
 `cockpit_sync.py` checks each saved decision again on our side (never trust the
 page).
 
+### Demo logins and the admin (30 Nov 2026)
+
+The Ask box on the public site needs a login. Each one is made by the admin (Nikodem) on the
+admin page (`python admin.py`, on the laptop only; its own sign-in with MFA) and sees one
+person's page: the leader's by default, or any owner_id from the team. A login lasts 14 days
+(extendable, at most 60 days ahead) and asks 20 questions a day. The admin can see every
+login (who, why, whose page, expiry, questions today and this month, last used), extend,
+resend an unused invitation, or revoke: a revoked login is refused at its next question.
+Nothing is deleted; every change is in the record with a date. The admin is not a cockpit
+role: the admin page shows logins and spend, never the book.
+
 ## Why each choice
 
 - **Slack, visible on the page** (23 Nov 2026): every open task shows the card its owner gets
