@@ -164,6 +164,16 @@ code, body = call(Q, person=member["owner_id"], s3=s3, client=model)
 SETTINGS["llm"]["monthly_budget_usd"]["aws"]["ask_account"] = llm_budget
 check(code == 429 and "budget" in body["error"] and not model.sent, "over the month's budget: refused, no call", body)
 
+print("\nSwitched off by the admin")
+s3 = bucket()
+s3.objects[CONF["blocked_key"]] = json.dumps(["login-1"]).encode()
+model = StandIn("x [DATA].")
+code, body = call(Q, person=member["owner_id"], s3=s3, client=model)
+check(code == 403 and "switched off" in body["error"] and not model.sent,
+      "a revoked login with a token still valid: refused at once, no call", body)
+code, body = call(Q, person=member["owner_id"], sub="login-2", s3=s3, client=StandIn("Fine [DATA]."))
+check(code == 200, "another login still asks", body)
+
 print("\nPrivacy: only counts are kept")
 s3 = bucket()
 secret_q = "Is the champion called Wilhelmina leaving? zebra-quokka"

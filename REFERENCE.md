@@ -645,6 +645,23 @@ Read a file's entry before changing that file, and update the entry in the same 
   Built only with [aws] site and site_domain on (26 Nov 2026): infra_test's "site = false" build
   found an Ask API left behind without a site; the live stack (site on) was never affected.
   First deploy 26 Nov 2026: security_check.py 64 of 64.
+- `infra/lambdas/admin/handler.py` (30 Nov 2026, the Ask box, step 4a: how Nikodem tracks the
+  invites and manages access): the admin function, its own stack in 4b (ARCHITECTURE.md O).
+  POST /admin {"action": ...}: list (each demo login: who and why, whose page, created, expires,
+  status, questions today and this month, last used), create (email, a note that is required,
+  whose page = [admin] default_person, the leader's, unless given; Cognito emails a temporary
+  password; custom:person is set here, the only place it can be), extend ([admin] invite_days
+  more, never past max_days from today; an expired login comes back on), revoke, resend (only an
+  invitation never used), spend (this month's AI spend in AWS, both ledgers, against each
+  budget), briefs (starts the engine with {"briefs": true}, as request_briefs.py does), audit (the
+  last 50). Its daily schedule runs expire. Decisions (Nikodem, 30 Nov 2026): the leader's page
+  by default, 14 days, 20 questions a day (the Ask box's own cap). Revoke is immediate:
+  disabled, signed out, and on [ask] blocked_key, which the Ask box reads on every question, so a
+  token still valid (up to an hour) is refused at once. Nothing is deleted: revoked and expired
+  logins stay listed, so "who had access, and when?" always has an answer. Every change is a
+  dated line in [admin] audit_key, signed by the admin's email or "schedule". The registry holds
+  who and when, never a question. A Cognito refusal writes nothing. tests/admin_lambda_test.py:
+  41 checks on a fake Cognito, bucket and Lambda.
 - `infra/lambdas/ask/handler.py` (26 Nov 2026, the Ask box, step 2a of 4): the function behind
   POST /ask. The gateway checks the sign-in (the CS team's user pool, step 2b); custom:person on
   the login names whose page it is (set by the admin). Refused, before anything runs: no sign-in,
@@ -658,6 +675,8 @@ Read a file's entry before changing that file, and update the entry in the same 
   answer, and an error is logged by its type only. bundle.bundle_ask: ASK_FILES, the cockpit's
   parts (roles.py imports them), the redacted file, the engine's locked libraries; no story
   folder, no raw document. tests/ask_lambda_test.py: 19 checks with a bucket in memory.
+  30 Nov 2026: a login on the admin's blocked list ([ask] blocked_key) is refused first, before
+  the token runs out (2 more checks).
 - `ask.py` the AWS way (26 Nov 2026, the Ask box, step 1 of 4): ask_redacted() takes the engine's
   export and the redacted documents (the public search's file) instead of raw documents, so the
   same steps run in AWS without the function ever holding a customer's name (PRIVACY.md §8). The
