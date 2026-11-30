@@ -445,6 +445,24 @@ if ASK:
     check("/" + mine + '*"' in puts and SETTINGS["ask"]["blocked_key"] in puts and puts.count('"/') == 2
           and "usage" not in puts and aws["outputs_prefix"] not in puts,
           "writes its own folder and the blocked list only: never the counts, never outputs/", puts)
+    # every file the function touches (its own list, held to the code by admin_lambda_test.py) is
+    # in reach: 30 Nov 2026, "state/ask/usage-*" left out the blocked list and the Ask box's ledger
+    import fnmatch
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("admin_handler", REPO / "infra" / "lambdas" / "admin" / "handler.py")
+    admin_handler = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(admin_handler)
+    need = admin_handler.files()
+
+    def reach(action):
+        return [s for st in adst if action in actions_of(st) for s in json.dumps(st["Resource"]).split('"') if s.startswith("/")]
+    for action, kind in (("s3:GetObject", "read"), ("s3:PutObject", "write")):
+        gap = [k for k in need[kind] if not any(fnmatch.fnmatchcase("/" + k, pat) for pat in reach(action))]
+        check(not gap, f"may {kind} every file the function {kind}s ({len(need[kind])}, from handler.files())", gap)
+    lst = next((st for st in adst if "s3:ListBucket" in actions_of(st)), {})
+    prefixes = lst.get("Condition", {}).get("StringLike", {}).get("s3:prefix", [])
+    gap = [k for k in need["read"] if not any(fnmatch.fnmatchcase(k, pat) for pat in prefixes)]
+    check(not gap, "...and may list each one, so a file not written yet reads as missing, not denied", gap)
     check(sorted(a for a in aact if a.startswith("cognito")) == sorted(
           ["cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
            "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:ListUsers"]),

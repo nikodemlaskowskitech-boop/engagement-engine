@@ -94,13 +94,14 @@ class AdminStack(Stack):
                          "ENGINE_FUNCTION": data.engine.function_name})
 
         mine = conf["logins_key"].rsplit("/", 1)[0] + "/"          # state/admin/
-        asks = ask["usage_key"].split("{")[0]                      # state/ask/
+        counts = ask["usage_key"].split("{")[0]                    # state/ask/usage- (one file a month)
         spend = aws["outputs_prefix"] + SETTINGS["llm"]["ledger_file"]
-        # Written out by hand. Read: its own folder, the Ask box's counts, the two AI ledgers.
+        # Written out by hand, each file it reads named (30 Nov 2026: "state/ask/" taken from the
+        # usage key was really "state/ask/usage-", so the blocked list and the Ask box's ledger
+        # were out of reach). Read: its own folder, the counts, the blocked list, the two ledgers.
+        reads = [mine + "*", counts + "*", ask["blocked_key"], ask["ledger_key"], spend]
         role.add_to_policy(iam.PolicyStatement(
-            actions=["s3:GetObject"],
-            resources=[data.bucket.arn_for_objects(mine + "*"), data.bucket.arn_for_objects(asks + "*"),
-                       data.bucket.arn_for_objects(spend)]))
+            actions=["s3:GetObject"], resources=[data.bucket.arn_for_objects(k) for k in reads]))
         # Write: its own folder, and the one file in state/ask/ it owns, the blocked list.
         role.add_to_policy(iam.PolicyStatement(
             actions=["s3:PutObject"],
@@ -108,7 +109,7 @@ class AdminStack(Stack):
         # List only those, so a file not written yet reads as missing, not denied
         role.add_to_policy(iam.PolicyStatement(
             actions=["s3:ListBucket"], resources=[data.bucket.bucket_arn],
-            conditions={"StringLike": {"s3:prefix": [mine + "*", asks + "*", spend]}}))
+            conditions={"StringLike": {"s3:prefix": reads}}))
         role.add_to_policy(iam.PolicyStatement(                   # the key, for S3 to use on its behalf
             actions=["kms:Decrypt", "kms:GenerateDataKey"], resources=[data.key.key_arn]))
         # The CS team's logins: make, switch off and on, sign out, list. Never delete, never change

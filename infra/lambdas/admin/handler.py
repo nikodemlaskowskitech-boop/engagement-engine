@@ -70,6 +70,17 @@ def _put(s3, key, body):
                   ExpectedBucketOwner=OWNER)
 
 
+def files(month="2026-11"):
+    """Every file in the bucket this function reads or writes, for one month: its role must
+    reach each one (tests/infra_test.py), and the code touches nothing else
+    (tests/admin_lambda_test.py). 30 Nov 2026: a role that missed two of them."""
+    from settings import SETTINGS
+    conf, ask, aws = SETTINGS["admin"], SETTINGS["ask"], SETTINGS["aws"]
+    return {"read": [conf["logins_key"], conf["audit_key"], ask["usage_key"].format(month=month), ask["blocked_key"],
+                     ask["ledger_key"], aws["outputs_prefix"] + SETTINGS["llm"]["ledger_file"]],
+            "write": [conf["logins_key"], conf["audit_key"], ask["blocked_key"]]}
+
+
 class Admin:
     """The actions, over the CS team's pool, the bucket and the engine (each passed in, for tests)."""
 
@@ -258,8 +269,8 @@ def handler(event, context, cognito=None, s3=None, lam=None, now=None):
     action = ACTIONS.get(str(body.get("action")))
     if not action:
         return _answer(400, {"error": f"Unknown action. One of: {', '.join(ACTIONS)}."})
-    a = Admin(cognito, s3, lam, now, claims.get("email") or claims["sub"])
     try:
+        a = Admin(cognito, s3, lam, now, claims.get("email") or claims["sub"])
         code, out = getattr(a, action)(*([body] if action in ("create", "extend", "revoke", "resend") else []))
     except Exception as e:                            # Cognito's own refusals (e.g. a user that exists)
         print(f"admin {action} failed: {type(e).__name__}")

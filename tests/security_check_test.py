@@ -230,7 +230,7 @@ try:
     iam = FakeIAM()
     results = sc.run(FakeCfn(), iam, FakeS3(), ACCOUNT, REGION, FakeKMS())
     mine = [r for r in results if r["role"] == "invites"]
-    check(len(mine) == 11 and all(r["ok"] for r in results), "admin side on: 11 questions, a correct deployment passes",
+    check(len(mine) == 13 and all(r["ok"] for r in results), "admin side on: 13 questions, a correct deployment passes",
           [r for r in results if not r["ok"]])
     check(any(k["PolicySourceArn"] == f"arn:aws:iam::{ACCOUNT}:role/cairnpath-admin-fn" for k in iam.asked),
           "its role asked by its fixed name")

@@ -677,8 +677,14 @@ Read a file's entry before changing that file, and update the entry in the same 
   (never delete, never a password); lambda:InvokeFunction on the engine. A daily EventBridge rule
   ([admin] expire_cron) runs the expiry. Outputs: AdminApiUrl, AdminClientId, AdminLoginUrl,
   AdminRedirect (what admin.py reads, step 4c). deploy.ps1 now runs `cdk deploy --all` (two
-  stacks). infra_test.py: 18 admin checks (built with a stand-in address); security_check.py:
-  11 live questions for the role ("invites"). Couldn't be built in the sandbox (no PyPI): the
+  stacks). infra_test.py: 21 admin checks (built with a stand-in address); security_check.py:
+  13 live questions for the role ("invites"). 30 Nov 2026, after the first deploy: its read
+  permission came from the usage key's prefix, "state/ask/usage-", not "state/ask/" as its
+  comment said, so the blocked list and the Ask box's ledger were out of reach and every admin
+  call would have failed. Now each file is named, from handler.files(); admin_lambda_test holds
+  the code to that list, infra_test holds the role to it, security_check asks AWS about both
+  files. infra/cdk.json sets cross-stack references to "strong" (CDK's warning): the data stack
+  can't drop an export the admin stack still uses. Couldn't be built in the sandbox (no PyPI): the
   infra test runs first on the laptop, in deploy.ps1.
 - `infra/lambdas/admin/handler.py` (30 Nov 2026, the Ask box, step 4a: how Nikodem tracks the
   invites and manages access): the admin function, its own stack in 4b (ARCHITECTURE.md O).
@@ -696,7 +702,7 @@ Read a file's entry before changing that file, and update the entry in the same 
   logins stay listed, so "who had access, and when?" always has an answer. Every change is a
   dated line in [admin] audit_key, signed by the admin's email or "schedule". The registry holds
   who and when, never a question. A Cognito refusal writes nothing. tests/admin_lambda_test.py:
-  41 checks on a fake Cognito, bucket and Lambda.
+  46 checks on a fake Cognito, bucket and Lambda, and the files it touches against handler.files().
 - `infra/lambdas/ask/handler.py` (26 Nov 2026, the Ask box, step 2a of 4): the function behind
   POST /ask. The gateway checks the sign-in (the CS team's user pool, step 2b); custom:person on
   the login names whose page it is (set by the admin). Refused, before anything runs: no sign-in,
