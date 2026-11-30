@@ -155,6 +155,8 @@ def admin_cases(b, i, o, api_key, key, fn):
         ("invites", "s3:PutObject", f"{b}/{conf['logins_key']}", ALLOW, "control: admin fn: keeps the registry", False),
         ("invites", "s3:PutObject", f"{b}/{ask['blocked_key']}", ALLOW, "control: admin fn: writes the blocked list", False),
         ("invites", "s3:GetObject", f"{b}/{usage}", ALLOW, "control: admin fn: reads the Ask box's counts", False),
+        ("invites", "s3:GetObject", f"{b}/{ask['blocked_key']}", ALLOW, "control: admin fn: reads the blocked list", False),
+        ("invites", "s3:GetObject", f"{b}/{ask['ledger_key']}", ALLOW, "control: admin fn: reads the Ask box's AI ledger", False),
         ("invites", "lambda:InvokeFunction", fn("engine_fn"), ALLOW, "control: admin fn: starts the engine (briefs)", False),
         ("invites", "s3:PutObject", f"{b}/{usage}", DENY, "admin fn: can't change the Ask box's counts", False),
         ("invites", "s3:DeleteObject", f"{b}/{conf['audit_key']}", DENY, "admin fn: can't erase its own audit log", False),

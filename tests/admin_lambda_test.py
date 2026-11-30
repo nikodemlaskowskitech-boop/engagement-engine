@@ -34,18 +34,25 @@ class Missing(Exception):
         self.response = {"Error": {"Code": "NoSuchKey"}}
 
 
+TOUCHED = {"read": set(), "write": set()}     # every key any test bucket saw
+
+
 class FakeS3:
-    def __init__(self, objects=None):
-        self.objects = dict(objects or {})
+    def __init__(self, objects=None, deny=()):
+        self.objects, self.deny = dict(objects or {}), set(deny)
 
     def get_object(self, Bucket, Key, ExpectedBucketOwner=None):
         assert ExpectedBucketOwner == "111122223333", "every call names the bucket's owner"
+        TOUCHED["read"].add(Key)
+        if Key in self.deny:
+            e = Exception("AccessDenied"); e.response = {"Error": {"Code": "AccessDenied"}}; raise e
         if Key not in self.objects:
             raise Missing()
         return {"Body": io.BytesIO(self.objects[Key])}
 
     def put_object(self, Bucket, Key, Body, ExpectedBucketOwner=None):
         assert ExpectedBucketOwner == "111122223333", "every call names the bucket's owner"
+        TOUCHED["write"].add(Key)
         self.objects[Key] = Body
 
     def json(self, key, default=None):
@@ -215,6 +222,19 @@ class Broken(FakeCognito):
 s3c = FakeS3()
 code, out = call({"action": "create", "email": "z@example.com", "note": "n"}, Broken(), s3c)
 check(code == 502 and "Nothing was changed" in out["error"] and not s3c.objects, "a refusal from Cognito: nothing written", out)
+
+s3d = FakeS3(deny=[ASK["blocked_key"]])
+code, out = call({"action": "list"}, FakeCognito(), s3d)
+check(code == 502 and "Nothing was changed" in out["error"] and not s3d.objects,
+      "a file its role can't read: our own refusal, nothing written (30 Nov 2026: the blocked list was out of reach)", out)
+
+print("\nThe files it touches (its role must reach each one: tests/infra_test.py)")
+months = {"2026-11"}                         # the month the list calls ran in
+listed = {k: set().union(*(handler.files(m)[k] for m in months)) for k in ("read", "write")}
+check(TOUCHED["read"] <= listed["read"], "reads only the files handler.files() lists", sorted(TOUCHED["read"] - listed["read"]))
+check(TOUCHED["write"] <= listed["write"], "writes only the files handler.files() lists", sorted(TOUCHED["write"] - listed["write"]))
+check(listed["read"] <= TOUCHED["read"] and listed["write"] <= TOUCHED["write"], "...and every listed file is used (no stale entry)",
+      sorted((listed["read"] - TOUCHED["read"]) | (listed["write"] - TOUCHED["write"])))
 
 print(f"\n{'All passed' if not failed else f'{failed} failed'}")
 sys.exit(1 if failed else 0)
