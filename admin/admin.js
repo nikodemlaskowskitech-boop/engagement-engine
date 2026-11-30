@@ -49,14 +49,27 @@ async function comeBack() {
 }
 function signOut() { set("token", null); set("until", null); draw(); }
 
-async function call(action, extra) {
+// One call at a time (30 Nov 2026): the admin function runs one at a time (it writes the login
+// list back whole), so AWS turns away a second call while one runs ("Service Unavailable").
+// The page queues its calls, and tries once more after a second if AWS is still busy.
+let QUEUE = Promise.resolve();
+function call(action, extra) {
+  const next = QUEUE.then(() => send(action, extra));
+  QUEUE = next.catch(() => null);
+  return next;
+}
+async function send(action, extra) {
   let r = null, j = {};
-  try {
-    r = await fetch(CONF.api, { method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
-      body: JSON.stringify({ action, ...(extra || {}) }) });
-    try { j = await r.json(); } catch (e) { j = {}; }
-  } catch (e) { r = null; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      r = await fetch(CONF.api, { method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
+        body: JSON.stringify({ action, ...(extra || {}) }) });
+      try { j = await r.json(); } catch (e) { j = {}; }
+    } catch (e) { r = null; }
+    if (!r || (r.status !== 503 && r.status !== 429)) break;
+    await new Promise((res) => setTimeout(res, 1000));        // busy: once more, a second later
+  }
   if (r && r.status === 401) { signOut(); return null; }           // the sign-in ran out
   if (!r || !r.ok) { say((j && (j.error || j.message)) || "AWS didn't answer. Try again in a minute.", true); return null; }
   return j;
@@ -71,7 +84,7 @@ function draw() {
   const out = el("button", "Sign out", "link"); out.addEventListener("click", signOut); w.append(out);
   refresh();
 }
-async function refresh() { await Promise.all([loadLogins(), loadSpend(), loadAudit()]); }
+async function refresh() { await loadLogins(); await loadSpend(); await loadAudit(); }   // in turn, never at once
 
 async function loadLogins() {
   const j = await call("list");

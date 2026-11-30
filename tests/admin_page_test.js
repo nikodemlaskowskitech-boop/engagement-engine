@@ -48,7 +48,7 @@ const get = (port, host) => new Promise((res) => http.get({ host: "127.0.0.1", p
     { sub: "22222222-0000-4000-8000-000000000000", email: "ben@example.com", note: "ex-colleague", person: "csm_1",
       status: "invited", created: "2026-11-29", expires: "2026-12-13", questions_today: 0, questions_month: 0, last_used: null }];
   const calls = [], tokens = [];
-  let expire = false;
+  let expire = false, busy = 0, refusedBusy = 0, busyOnce = false;
   const b = await chromium.launch();
   const ctx = await b.newContext(), p = await ctx.newPage(), errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -68,8 +68,11 @@ const get = (port, host) => new Promise((res) => http.get({ host: "127.0.0.1", p
     const req = route.request(), cors = { "Access-Control-Allow-Origin": page.slice(0, -1), "Access-Control-Allow-Headers": "Authorization, Content-Type" };
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const body = JSON.parse(req.postData() || "{}");
+    // like the real function (one run at a time): a call while another runs is turned away
+    if (busy || busyOnce) { busyOnce = false; refusedBusy++; return route.fulfill({ status: 503, contentType: "application/json", headers: cors, body: JSON.stringify({ message: "Service Unavailable" }) }); }
     calls.push(body); tokens.push(req.headers()["authorization"]);
-    const send = (status, j) => route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(j) });
+    busy++;
+    const send = async (status, j) => { await sleep(80); busy--; return route.fulfill({ status, contentType: "application/json", headers: cors, body: JSON.stringify(j) }); };
     if (expire) return send(401, { message: "Unauthorized" });
     if (body.action === "list") return send(200, { logins, not_made_here: 0, as_of: "2026-11-30", defaults: { person: "leader", days: 14, daily_questions: 20 } });
     if (body.action === "spend") return send(200, { month: "2026-11", features: [{ feature: "ask_account", spent_usd: 1.5, budget_usd: 2 }, { feature: "qbr_brief", spent_usd: 0.1, budget_usd: 1 }] });
@@ -102,7 +105,7 @@ const get = (port, host) => new Promise((res) => http.get({ host: "127.0.0.1", p
   check(stores.s && stores.l === 0, "the token in this tab only, never localStorage", JSON.stringify(stores));
 
   console.log("\nWhat it shows");
-  await p.waitForSelector("#logins tr");
+  await p.waitForSelector("#logins tr"); await p.waitForSelector("#spend tr"); await p.waitForSelector("#audit li");
   const rows = await p.$$eval("#logins tr", (trs) => trs.map((t) => t.innerText));
   check(rows.length === 2 && rows[0].includes("ana@example.com") && rows[0].includes("2 / 7") && rows[1].includes("never"),
         "each login: who, page, status, expiry, questions today / month, last used", rows);
@@ -116,6 +119,11 @@ const get = (port, host) => new Promise((res) => http.get({ host: "127.0.0.1", p
         "spend against each budget; past 70% marked", spend);
   check((await p.textContent("#audit")).includes("create · ana@example.com · until 2026-12-04 · by nikodem@example.com"), "the record, in words");
   check(tokens.every((t) => t && t.startsWith("Bearer h.")), "every call carries the token");
+  check(refusedBusy === 0, "one call at a time: none turned away for running alongside another (30 Nov 2026)", refusedBusy);
+  busyOnce = true;
+  const before = calls.length;
+  await p.click("#logins tr:first-child >> text=Extend"); await sleep(1600);
+  check(calls.length > before && !(await p.textContent("#msg")).includes("Unavailable"), "AWS busy once: tried again a second later, no error shown", await p.textContent("#msg"));
 
   console.log("\nActions");
   await p.fill("#f-email", "cat@example.com"); await p.fill("#f-note", "Globex interview, 2 Dec"); await p.fill("#f-days", "7");
