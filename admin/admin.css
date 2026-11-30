@@ -1,0 +1,28 @@
+body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 auto; max-width: 1100px; padding: 16px 20px; color: #1f2328; background: #fff; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 24px 0 8px; }
+header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #d8dee4; padding-bottom: 8px; }
+.note { color: #59636e; font-size: 13px; } .finding { font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eaeef2; vertical-align: top; }
+th { color: #59636e; font-weight: 600; font-size: 13px; }
+#logins td:nth-child(5), #logins td:nth-child(7), #logins td:nth-child(6) { white-space: nowrap; }   /* dates never break */
+form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; }
+label { display: flex; flex-direction: column; font-size: 13px; color: #59636e; gap: 2px; }
+input { font: inherit; padding: 5px 8px; border: 1px solid #d0d7de; border-radius: 6px; min-width: 120px; }
+button { font: inherit; padding: 5px 12px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
+button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+button.warn { color: #b42318; } button.link { border: 0; background: none; color: #1f6feb; padding: 0; }
+button:disabled { opacity: .5; cursor: default; }
+.st { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eaeef2; }
+.st.active { background: #dafbe1; color: #116329; } .st.invited { background: #ddf4ff; color: #0550ae; }
+.st.revoked, .st.expired { background: #eaeef2; color: #59636e; }
+.bad { color: #b42318; } .ok { color: #116329; }
+.actions button { margin: 0 4px 4px 0; font-size: 13px; padding: 3px 8px; }
+@media (prefers-color-scheme: dark) {
+  body { background: #0d1117; color: #e6edf3; } th, .note, label { color: #9198a1; }
+  th, td { border-color: #30363d; } header { border-color: #30363d; }
+  input, button { background: #151b23; color: #e6edf3; border-color: #3d444d; }
+  .st { background: #30363d; } .st.active { background: #12361f; color: #6fdd8b; } .st.invited { background: #0c2d6b; color: #9ecbff; }
+  .st.revoked, .st.expired { background: #30363d; color: #9198a1; }
+  .bad { color: #ff7b72; } .ok { color: #6fdd8b; }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cairnpath admin</title>
+<link rel="stylesheet" href="/admin.css">
+<script id="conf" type="application/json">__CONFIG__</script>
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Cairnpath admin</h1>
+  <p id="who" class="note"></p>
+</header>
+<main>
+  <section id="signin" hidden>
+    <p>Demo logins for the Ask box: who has one, until when, how much they use it.</p>
+    <p><button id="signin-go" class="primary">Sign in</button></p>
+    <p class="note">Your admin login, then the code from your authenticator app. This page runs on your laptop only.</p>
+  </section>
+  <div id="app" hidden>
+    <p id="msg" role="status"></p>
+    <section>
+      <h2>Invite someone</h2>
+      <form id="invite">
+        <label>Email <input id="f-email" type="email" required maxlength="254" autocomplete="off"></label>
+        <label>Who and why <input id="f-note" type="text" required maxlength="200" placeholder="e.g. Acme hiring panel, from my CV"></label>
+        <label>Whose page <input id="f-person" type="text" maxlength="40"></label>
+        <label>Days <input id="f-days" type="number" min="1" max="60"></label>
+        <button class="primary" type="submit">Send the invitation</button>
+      </form>
+      <p class="note" id="defaults"></p>
+    </section>
+    <section>
+      <h2>Logins</h2>
+      <p id="summary" class="finding"></p>
+      <table>
+        <thead><tr><th>Who</th><th>Note</th><th>Page</th><th>Status</th><th>Expires</th><th>Questions today / month</th><th>Last used</th><th></th></tr></thead>
+        <tbody id="logins"></tbody>
+      </table>
+    </section>
+    <section>
+      <h2>AI spend in AWS, this month</h2>
+      <table><thead><tr><th>Feature</th><th>Spent</th><th>Budget</th></tr></thead><tbody id="spend"></tbody></table>
+      <p><button id="briefs">Write the handover briefs</button> <span class="note">Starts the engine with the briefs (only those whose sources changed). The spend updates in a few minutes.</span></p>
+    </section>
+    <section>
+      <h2>Record</h2>
+      <ol id="audit" class="note"></ol>
+    </section>
+  </div>
+</main>
+</body>
+</html>

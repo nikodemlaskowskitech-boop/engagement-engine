@@ -85,6 +85,8 @@ class Admin:
 
     # --- the record: every change dated, kept whole ---
     def log(self, action, sub=None, **detail):
+        if sub in self.logins:                    # whose login, in words, on every line about one
+            detail.setdefault("email", self.logins[sub]["email"])
         self.audit_lines.append(json.dumps({"time": self.now.strftime("%Y-%m-%dT%H:%M:%SZ"), "by": self.who,
                                             "action": action, "login": sub, **detail}, ensure_ascii=False))
 

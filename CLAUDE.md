@@ -99,6 +99,7 @@ Docs-only PRs need none.
 | `infra/lambdas/search/`, `search.py`, `documents.py` | `tests/search_lambda_test.py`, `tests/mcp_public_test.py` (the public MCP server, with a real MCP client session) |
 | `infra/lambdas/admin/`, [admin], [ask] blocked_key | `tests/admin_lambda_test.py` (each action on fakes; revoke is immediate; the audit log), `tests/ask_lambda_test.py` |
 | `infra/lambdas/ask/`, `ask.py`, [ask] | `tests/ask_lambda_test.py` (the Ask box's function: who may ask, the caps, only counts kept), `tests/ask_test.py` |
+| `admin.py`, `admin/` | `node tests/admin_page_test.js` (the admin page: localhost only, its content policy, the sign-in, each action, text never HTML) |
 | `cockpit/js/ask_box.js`, `roles.ask_web()` | `node tests/ask_box_test.js` (the Ask box on the site: the sign-in round trip, PKCE, asking, refusals), plus the cockpit row |
 | `infra/bundle.py`, `infra/lock_lambda.py`, `infra/locks/`, a pin a Lambda uses | `tests/lambda_lock_test.py` |
 | `upload.py` / `pull_clicks.py` / `site_cert.py` / `put_key.py` / `request_briefs.py` / `after_deploy.py`, `deploy.ps1` | its own `tests/<name>_test.py` (`deploy.ps1`: `tests/after_deploy_test.py`) |
@@ -380,6 +381,7 @@ AWS (run by Nikodem, signed in with `aws login --profile cairnpath`):
 - `upload.py`: inputs to the bucket, only what changed.
 - `request_briefs.py`: the only way the model runs in AWS.
 - `put_key.py`: secrets into Parameter Store, never printed.
+- `admin.py` + `admin/`: the admin page on localhost (its own sign-in with MFA): demo logins, AI spend, briefs.
 - `security_check.py`: live IAM checks; `access_report.py`, `guardduty_report.py`: read-only reports.
 - `site_cert.py`: the certificate for the demo site's own address.
 - `site_logs.py`: turns on the demo site's visit logs (us-east-1, once): no IP, no cookie; `visitors.py`: counts them.

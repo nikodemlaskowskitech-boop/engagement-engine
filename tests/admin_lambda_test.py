@@ -199,6 +199,7 @@ print("\nThe record")
 acts = [a["action"] for a in audit(s3)]
 check(acts == ["create", "create", "extend", "extend", "revoke", "briefs"], "every change, in order (list and spend aren't changes)", acts)
 check(all(a["by"] == "nikodem@example.com" and a["time"].endswith("Z") for a in audit(s3)), "who and when on each line")
+check(all(a.get("email") for a in audit(s3) if a["login"]), "every line about a login names its address (readable later)")
 check([a["action"] for a in audit(s3b)][-2:] == ["expire", "extend"] and audit(s3b)[-2]["by"] == "schedule", "the schedule signs its own lines")
 code, au = call({"action": "audit"}, cog, s3)
 check(code == 200 and au["actions"][0]["action"] == "briefs", "audit: newest first")
