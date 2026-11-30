@@ -13,8 +13,16 @@ Set-Location $PSScriptRoot
 function Step($title) { Write-Host "`n===== $title =====" -ForegroundColor Cyan }
 
 Step "1/5 the latest code"
+$before = (Get-FileHash $PSCommandPath).Hash
 git pull
 if ($LASTEXITCODE -ne 0) { Write-Host "git pull failed: nothing deployed." -ForegroundColor Red; exit 1 }
+# PowerShell has already read this script: if the pull changed it, the old steps would run
+# (30 Nov 2026: the old "cdk deploy" without --all stopped at two stacks). Start the new one.
+if ((Get-FileHash $PSCommandPath).Hash -ne $before) {
+  Write-Host "deploy.ps1 itself was updated: starting the new version." -ForegroundColor Yellow
+  & $PSCommandPath
+  exit $LASTEXITCODE
+}
 
 Step "2/5 the infrastructure test"
 python tests\infra_test.py

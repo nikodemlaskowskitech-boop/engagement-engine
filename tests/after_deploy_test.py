@@ -83,6 +83,9 @@ check(code == 1 and "No finished run" in out, "no run of its own in time: exit 1
 ps = (Path(__file__).resolve().parents[1] / "deploy.ps1").read_text(encoding="utf-8")
 order = [ps.find(s) for s in ("git pull", "tests\\infra_test.py", "cdk deploy", "security_check.py", "after_deploy.py")]
 check(all(i >= 0 for i in order) and order == sorted(order), "deploy.ps1: pull, infra test, deploy, security check, a run, in that order")
+pull, rerun = ps.find("\ngit pull"), ps.find("& $PSCommandPath")      # the commands, not the header comment
+check(0 <= ps.find("Get-FileHash $PSCommandPath") < pull < rerun < ps.find("\npython tests\\infra_test.py"),
+      "deploy.ps1: if the pull changed the script itself, it starts the new version before any step (30 Nov 2026)")
 check(ps.count("$LASTEXITCODE -ne 0") >= 4 and "nothing deployed" in ps, "...and stops at the first failure (an infra FAIL deploys nothing)")
 
 print(f"\n{'All passed' if not failed else f'{failed} failed'}")
