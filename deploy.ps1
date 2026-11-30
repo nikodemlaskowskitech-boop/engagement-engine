@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) { Write-Host "infra_test.py has a FAIL: nothing deploye
 
 Step "3/5 cdk deploy"
 Push-Location infra
-cdk deploy --profile cairnpath
+cdk deploy --all --profile cairnpath
 $deployed = $LASTEXITCODE
 Pop-Location
 if ($deployed -ne 0) { Write-Host "cdk deploy failed or was declined." -ForegroundColor Red; exit 1 }

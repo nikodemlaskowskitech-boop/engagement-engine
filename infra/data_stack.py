@@ -191,6 +191,7 @@ class DataStack(Stack):
             s3.EventType.OBJECT_CREATED, s3n.LambdaDestination(engine),
             s3.NotificationKeyFilter(prefix=check_summary))
         CfnOutput(self, "EngineFunction", value=engine.function_name)
+        self.engine = engine          # the admin stack may start it for the briefs
 
 
         # --- the daily safety net: EventBridge Scheduler wakes the engine once a day ---
@@ -330,7 +331,7 @@ class DataStack(Stack):
         # Built only with the public site and its own address: the Ask box lives on the site's
         # pages, and its sign-in and its API accept that address only (26 Nov 2026: infra_test's
         # "site = false" build caught an Ask API left behind without a site).
-        ask_fn, self.ask_origins = None, []
+        ask_fn, self.ask_origins, self.team = None, [], None
         if aws.get("ask") and aws.get("site") and aws.get("site_domain"):
             site_address = "https://" + aws["site_domain"]        # the pages the Ask box sits on
             team = cognito.UserPool(
@@ -364,6 +365,7 @@ class DataStack(Stack):
                 write_attributes=cognito.ClientAttributes().with_standard_attributes(email=True),
                 id_token_validity=Duration.hours(1), access_token_validity=Duration.hours(1),
                 refresh_token_validity=Duration.hours(12))
+            self.team = team          # the admin stack makes and switches off its logins (CairnpathAdmin)
             login = team.add_domain("TeamLogin", cognito_domain=cognito.CognitoDomainOptions(
                 domain_prefix=aws["ask_login_prefix"]))
 
@@ -451,7 +453,10 @@ class DataStack(Stack):
         # admin can always fix a mistake here, so this can never lock us out for good.
         acct = self.account
         workload_roles = [fn.role.role_arn, engine.role.role_arn, listener.role.role_arn, crawler_role.role_arn] \
-            + ([ask_fn.role.role_arn] if ask_fn else [])
+            + ([ask_fn.role.role_arn] if ask_fn else []) \
+            + ([f"arn:aws:iam::{acct}:role/{SETTINGS['admin']['role_name']}"] if ask_fn and SETTINGS["admin"].get("email") else [])
+        # ...the admin function's by its fixed name (30 Nov 2026): the admin stack builds on this one,
+        # so naming its role here, not referencing it, keeps the two stacks from depending on each other
         admins = ([f"arn:aws:iam::{acct}:role/*{name}" for name in aws["admin_role_names"]]      # any IAM path
                   + [f"arn:aws:iam::{acct}:user/{name}" for name in aws["break_glass_users"]])
         not_a_service = {"BoolIfExists": {"aws:PrincipalIsAWSService": "false"}}

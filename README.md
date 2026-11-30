@@ -90,6 +90,7 @@ flowchart TB
     rb["request_briefs.py<br/>(admin only)"]
     key["put_key.py"]
     mcp["mcp_server.py<br/>local MCP, one person's view"]
+    adm["Admin page<br/>localhost only"]
   end
   subgraph aws["AWS, eu-north-1"]
     direction LR
@@ -99,6 +100,7 @@ flowchart TB
     sch["Daily schedule<br/>(safety net)"]
     sl["Slack Lambda, behind<br/>API Gateway POST /slack/actions<br/>signature checked"]
     ask["Ask Lambda, behind<br/>API Gateway POST /ask<br/>CS team sign-in (Cognito)"]
+    adf["Admin Lambda (own stack), behind<br/>API Gateway POST /admin<br/>admin sign-in + MFA; daily expiry"]
     ssm["Parameter Store<br/>API key, Slack secrets"]
     ath["Athena + Glue<br/>ad-hoc SQL"]
     sec["GuardDuty, Access Analyzer,<br/>Cost Anomaly Detection"]
@@ -127,6 +129,9 @@ flowchart TB
   team(("CS team<br/>signed in")) -->|"a question"| ask
   s3 -->|"the export only"| ask -->|"counts only"| s3
   ask -.->|"redacted text only"| llm
+  adm -->|"invites, extend, revoke"| adf
+  adf -->|"logins, audit log,<br/>blocked list"| s3
+  adf -->|"briefs: true"| eng
 ```
 
 **2. The public demo: what anyone with the address can reach.** Nothing here

@@ -22,6 +22,7 @@ os.environ.setdefault("CAIRNPATH_SKIP_DEPS", "1")       # build the template wit
 import aws_cdk as cdk                                   # noqa: E402
 from aws_cdk.assertions import Match, Template          # noqa: E402
 
+from admin_stack import AdminStack                      # noqa: E402
 from data_stack import DataStack                        # noqa: E402
 from settings import SETTINGS                           # noqa: E402
 
@@ -395,6 +396,90 @@ if ASK:
     check({"AskUrl", "AskUserPoolId", "AskClientId", "AskLoginUrl"} <= set(t.find_outputs("*")),
           "prints the Ask box's address, pool, client and sign-in page after deploy")
 
+if ASK:
+    print("\nThe admin side (30 Nov 2026): its own stack, one login with MFA, a narrow role")
+    adm = SETTINGS["admin"]
+    saved_email = adm.get("email")
+    adm["email"] = "admin@example.com"         # the real one lives in settings.local.toml, never here
+    try:
+        app2 = cdk.App()
+        env2 = cdk.Environment(account=str(aws["account_id"]), region=aws["region"])
+        d2 = DataStack(app2, "TestAdminData", env=env2)
+        ta = Template.from_stack(AdminStack(app2, "TestAdmin", data=d2, admin_email="admin@example.com", env=env2))
+        td = Template.from_stack(d2)
+    finally:
+        if saved_email is None:
+            adm.pop("email", None)
+        else:
+            adm["email"] = saved_email
+    page = f"http://localhost:{adm['page_port']}"
+    apools = list(ta.find_resources("AWS::Cognito::UserPool").values())
+    app_ = apools[0]["Properties"] if apools else {}
+    check(len(apools) == 1 and app_.get("AdminCreateUserConfig", {}).get("AllowAdminCreateUserOnly") is True
+          and app_.get("MfaConfiguration") == "ON" and app_.get("EnabledMfas") == ["SOFTWARE_TOKEN_MFA"],
+          "its own pool: no sign-up, MFA every time, an authenticator app (no SMS)", app_.get("MfaConfiguration"))
+    users = list(ta.find_resources("AWS::Cognito::UserPoolUser").values())
+    check(len(users) == 1 and users[0]["Properties"].get("Username") == "admin@example.com",
+          "one login, the admin's, from settings.local (the repo never holds the address)", users)
+    aclients = list(ta.find_resources("AWS::Cognito::UserPoolClient").values())
+    acp = aclients[0]["Properties"] if aclients else {}
+    check(len(aclients) == 1 and acp.get("GenerateSecret") is False and acp.get("AllowedOAuthFlows") == ["code"]
+          and acp.get("CallbackURLs") == [page + "/"],
+          "the page's client: code flow with PKCE, back to the laptop page only", acp.get("CallbackURLs"))
+    roles_ = ta.find_resources("AWS::IAM::Role")
+    arole_id, arole = next(((k, v) for k, v in roles_.items() if v["Properties"].get("RoleName") == adm["role_name"]), (None, {}))
+    check(arole_id is not None, f"its role has the fixed name {adm['role_name']} (the bucket names it)", list(roles_))
+    afns = list(ta.find_resources("AWS::Lambda::Function").values())
+    afp = next((f["Properties"] for f in afns if f["Properties"].get("Handler") == "handler.handler"), {})
+    check(afp.get("ReservedConcurrentExecutions") == 1 and afp.get("Role", {}).get("Fn::GetAtt", [None])[0] == arole_id
+          and "ANTHROPIC_API_KEY" not in json.dumps(afp) and "KEY_PARAMETER" not in json.dumps(afp),
+          "one function, one run at a time, that role, no API key", afp.get("ReservedConcurrentExecutions"))
+    adst = [st for v in ta.find_resources("AWS::IAM::Policy").values()
+            if any(r.get("Ref") == arole_id for r in v["Properties"].get("Roles", []))
+            for st in v["Properties"]["PolicyDocument"]["Statement"]]
+    aact = [a for st in adst for a in actions_of(st)]
+    mine = adm["logins_key"].rsplit("/", 1)[0] + "/"
+    puts = json.dumps([st["Resource"] for st in adst if "s3:PutObject" in actions_of(st)])
+    check(set(a for a in aact if a.startswith("s3:")) == {"s3:GetObject", "s3:PutObject", "s3:ListBucket"},
+          "S3: read, write, list; never delete (the audit log can't be erased by it)", aact)
+    check("/" + mine + '*"' in puts and SETTINGS["ask"]["blocked_key"] in puts and puts.count('"/') == 2
+          and "usage" not in puts and aws["outputs_prefix"] not in puts,
+          "writes its own folder and the blocked list only: never the counts, never outputs/", puts)
+    check(sorted(a for a in aact if a.startswith("cognito")) == sorted(
+          ["cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser",
+           "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:ListUsers"]),
+          "logins: make, switch off and on, sign out, list; never delete or set a password", aact)
+    inv = [st for st in adst if "lambda:InvokeFunction" in actions_of(st)]
+    check(len(inv) == 1 and "RunEngine" in json.dumps(inv[0]["Resource"]),
+          "may start the engine (the briefs), no other function", inv)
+    check(not any(a.startswith(("ssm:", "bedrock:", "iam:", "kms:Encrypt", "s3:Delete")) or a.endswith("*") for a in aact),
+          "no secret, no model, no role changes, no wildcards", aact)
+    aapis = ta.find_resources("AWS::ApiGatewayV2::Api")
+    acors = next(iter(aapis.values()), {}).get("Properties", {}).get("CorsConfiguration", {})
+    check(len(aapis) == 1 and acors.get("AllowOrigins") == [page] and acors.get("AllowMethods") == ["POST"],
+          "one API; a browser may call it from the laptop page only", acors)
+    aroutes = [v["Properties"] for v in ta.find_resources("AWS::ApiGatewayV2::Route").values()]
+    check([r["RouteKey"] for r in aroutes] == ["POST /admin"] and all(r.get("AuthorizationType") == "JWT" for r in aroutes),
+          "one route, POST /admin, behind the admin's sign-in", aroutes)
+    aauth = [v["Properties"] for v in ta.find_resources("AWS::ApiGatewayV2::Authorizer").values()]
+    check(len(aauth) == 1 and "TestAdminData" not in json.dumps(aauth[0].get("JwtConfiguration", {}).get("Issuer")),
+          "the gateway trusts the admin's own pool, not the CS team's", aauth)
+    astg = [v["Properties"] for v in ta.find_resources("AWS::ApiGatewayV2::Stage").values()]
+    afmt2 = astg[0].get("AccessLogSettings", {}).get("Format", "") if astg else ""
+    check(astg and astg[0].get("DefaultRouteSettings", {}).get("ThrottlingRateLimit") == adm["rate_per_second"]
+          and "body" not in afmt2.lower() and "$context.status" in afmt2,
+          "throttled; an access log without the body (it holds reviewers' addresses)", astg)
+    rules = [v["Properties"] for v in ta.find_resources("AWS::Events::Rule").values()]
+    check(len(rules) == 1 and rules[0].get("ScheduleExpression") == f"cron({adm['expire_cron']})",
+          "a daily rule switches off logins past their date", rules)
+    check(all(g["Properties"].get("RetentionInDays") == 30 for g in ta.find_resources("AWS::Logs::LogGroup").values()),
+          "its logs kept 30 days")
+    check({"AdminApiUrl", "AdminClientId", "AdminLoginUrl", "AdminRedirect"} <= set(ta.find_outputs("*")),
+          "prints what the laptop page needs (addresses and an ID, nothing secret)")
+    dexempt = json.dumps([st for v in td.find_resources("AWS::S3::BucketPolicy").values()
+                          for st in v["Properties"]["PolicyDocument"]["Statement"] if st.get("Sid") == "DenyDataToAnyoneElse"])
+    check(f"role/{adm['role_name']}" in dexempt, "the data bucket exempts it by name (no loop between the stacks)")
+
 print("\nData perimeter: the bucket refuses everyone but our roles and the admin")
 bp = next((v for v in t.find_resources("AWS::S3::BucketPolicy").values()
            if v["Properties"].get("Bucket") == {"Ref": data_id}), {}).get("Properties", {})
@@ -420,9 +505,12 @@ for k, v in ours.items():
             else "search" if "TOP_K" in var else "ask" if "EXPORT_KEY" in var else "slack")
     role_ids[kind] = v["Properties"]["Role"]["Fn::GetAtt"][0]
 role_ids["crawler"] = crole
-check(len(exempt) == 4 + int(ASK) + len(aws["admin_role_names"]) + len(aws["break_glass_users"])
+ADMIN_ON = ASK and bool(SETTINGS["admin"].get("email"))    # the admin stack is deployed (settings.local)
+check(len(exempt) == 4 + int(ASK) + int(ADMIN_ON) + len(aws["admin_role_names"]) + len(aws["break_glass_users"])
       and all(rid in exempt_text for k, rid in role_ids.items() if k != "search"),
       "exempt: the check, engine, Slack listener and crawler roles (and the Ask box's, when on)", sorted(role_ids))
+check((f"role/{SETTINGS['admin']['role_name']}" in exempt_text) == ADMIN_ON,
+      "...the admin function's by name only when the admin side is on (an Ask box and an admin address)")
 check("search" not in role_ids or role_ids["search"] not in exempt_text,
       "...never the public search's role: the bucket refuses it everything, whatever its policy says")
 check(all(f"role/*{n}" in exempt_text for n in aws["admin_role_names"])
