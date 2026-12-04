@@ -80,7 +80,11 @@ check(s["owner"] == 1 and s["bots"] == 3, "left out: 1 view by the owner's addre
 check(s["sources"].get("linkedin.com") == 1 and DOMAIN not in s["sources"],
       "came from: linkedin.com, and moving between our own pages isn't a source", dict(s["sources"]))
 check(s["pages"]["index.html"] == 3 and s["pages"]["leader.html"] == 1, "pages: / counts as index.html", dict(s["pages"]))
+check(d19.get("deeper") == 1 and d20.get("deeper") == 0,
+      "past the home page: the visitor who opened the leader's page and searched, not the home-page-only one", (d19, d20))
 text = v.report(s, 30)
+check("Went past the home page: 1 of 3 (33%)" in text and "past home" in text,
+      "the report: past the home page, as a count of the total with its share, and per day", text)
 check("about 3 visitors" in text and "FR 1" in text and "(you)" in text and "rough count" in text,
       "the report: totals, countries, what was left out, and that it's rough", text)
 check("No visits yet" in v.report(v.summarize([records[7]], DOMAIN, []), 30),

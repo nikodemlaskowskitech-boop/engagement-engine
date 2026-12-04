@@ -1884,6 +1884,10 @@ Read a file's entry before changing that file, and update the entry in the same 
   country + day, rough), page views, searches, countries, pages and referrers, and
   what it left out (the owner's address, bots by a [visits] bots word, errors,
   assets). `tests/visitors_test.py`: made-up records and a stand-in Logs client.
+  4 Dec 2026, the first read (93 "visitors" in 16 days, 197 of 215 views the home page
+  only, 0 searches, data-centre countries): most were crawlers that don't say they're
+  bots. New column and line: past the home page (a role page, the search page or a
+  search), as n of the total with its share: the likely people.
   Nikodem deploys from `infra/` (`cdk
   bootstrap` once, then `cdk diff` and `cdk deploy`, all with `--profile
   cairnpath`); steps in `infra/README.md`.
