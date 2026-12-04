@@ -396,19 +396,25 @@ class DataStack(Stack):
                              "CAIRNPATH_LLM_PROVIDER": aws["briefs_llm_provider"]},
                 log_group=logs.LogGroup(self, "AskLogs", retention=logs.RetentionDays.ONE_MONTH,
                                         removal_policy=RemovalPolicy.DESTROY))
-            ask_state = SETTINGS["ask"]["usage_key"].split("{")[0]          # state/ask/
+            # each file the function touches, named (4 Dec 2026: "state/ask/" taken from the usage key
+            # was really "state/ask/usage-": the blocked list and the ledger were out of reach, as in
+            # the admin function on 30 Nov). The usage file is one per month: its prefix, then *.
+            ask_conf_ = SETTINGS["ask"]
+            ask_usage = ask_conf_["usage_key"].split("{")[0] + "*"           # state/ask/usage-*
+            ask_reads = [ask_usage, ask_conf_["blocked_key"], ask_conf_["ledger_key"]]
+            ask_writes = [ask_usage, ask_conf_["ledger_key"]]                # never the blocked list
             # Written out by hand, not grant_read: that also lets a role list every file name in the
             # bucket, and this one answers any signed-in login. Read: the export and its own folder.
             ask_fn.add_to_role_policy(iam.PolicyStatement(
                 actions=["s3:GetObject"],
-                resources=[self.bucket.arn_for_objects(outputs + "views_data.json"),
-                           self.bucket.arn_for_objects(ask_state + "*")]))
+                resources=[self.bucket.arn_for_objects(outputs + "views_data.json")]
+                          + [self.bucket.arn_for_objects(k) for k in ask_reads]))
             ask_fn.add_to_role_policy(iam.PolicyStatement(          # write: its counts and its ledger only
-                actions=["s3:PutObject"], resources=[self.bucket.arn_for_objects(ask_state + "*")]))
+                actions=["s3:PutObject"], resources=[self.bucket.arn_for_objects(k) for k in ask_writes]))
             # list its own folder only, so a file not written yet reads as "missing", not "denied"
             ask_fn.add_to_role_policy(iam.PolicyStatement(
                 actions=["s3:ListBucket"], resources=[self.bucket.bucket_arn],
-                conditions={"StringLike": {"s3:prefix": [ask_state + "*"]}}))
+                conditions={"StringLike": {"s3:prefix": ask_reads}}))
             # the key, for S3 to use on its behalf (the key's own perimeter refuses any direct use)
             ask_fn.add_to_role_policy(iam.PolicyStatement(
                 actions=["kms:Decrypt", "kms:GenerateDataKey"], resources=[self.key.key_arn]))

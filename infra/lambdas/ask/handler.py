@@ -51,6 +51,19 @@ def _answer(status, body):
             "body": json.dumps(body, ensure_ascii=False)}
 
 
+def files(month="2026-11"):
+    """Every file in the bucket this function reads or writes, for one month: its role must reach
+    each one (tests/infra_test.py), and the code touches nothing else (tests/ask_lambda_test.py).
+    4 Dec 2026: its role, from the usage key's prefix, reached state/ask/usage-* only, so the
+    blocked list (and the ledger) were out of reach and the first real question failed. The blocked
+    list is read, never written: the Ask box can't switch a login back on."""
+    from settings import SETTINGS
+    conf = SETTINGS["ask"]
+    usage = conf["usage_key"].format(month=month)
+    return {"read": [EXPORT_KEY, conf["blocked_key"], usage, conf["ledger_key"]],
+            "write": [usage, conf["ledger_key"]]}
+
+
 def _read(s3, key, default=None):
     """An object's bytes, or default when it isn't there yet."""
     try:

@@ -345,14 +345,32 @@ if ASK:
     check("s3:*" not in aacts and not any(a.startswith("s3:Delete") for a in aacts)
           and set(a for a in aacts if a.startswith("s3:")) == {"s3:GetObject", "s3:PutObject", "s3:ListBucket"},
           "no s3:*, no delete: read, write and list, nothing more", aacts)
-    check("/" + aws["outputs_prefix"] + 'views_data.json"' in s3_res and "/" + ask_state + '*"' in s3_res
-          and "/" + aws["inputs_prefix"] not in s3_res and "/" + aws["outputs_prefix"] + '*"' not in s3_res,
-          "reads the export and its own state/ask/ only: no inputs, nothing else in outputs/", s3_res)
-    check("/" + ask_state + '*"' in put_res and "/" + aws["outputs_prefix"] not in put_res and "/" + aws["inputs_prefix"] not in put_res,
-          "writes its own state/ask/ only", put_res)
+    # every file the function touches is in reach, from its own list (held to the code by
+    # ask_lambda_test.py). 4 Dec 2026: "state/ask/usage-*" left out the blocked list and the ledger,
+    # and the old checks here passed on it (they looked for that same prefix)
+    import fnmatch
+    import importlib.util
+    aspec = importlib.util.spec_from_file_location("ask_handler", REPO / "infra" / "lambdas" / "ask" / "handler.py")
+    ask_handler = importlib.util.module_from_spec(aspec)
+    aspec.loader.exec_module(ask_handler)
+    aneed = ask_handler.files()
+
+    def areach(action):
+        return [x for st in ast_ if action in actions_of(st) for x in json.dumps(st["Resource"]).split('"') if x.startswith("/")]
+    for action, kind in (("s3:GetObject", "read"), ("s3:PutObject", "write")):
+        gap = [k for k in aneed[kind] if not any(fnmatch.fnmatchcase("/" + k, pat) for pat in areach(action))]
+        check(not gap, f"may {kind} every file the function {kind}s ({len(aneed[kind])}, from handler.files())", gap)
+    check("/" + aws["inputs_prefix"] not in s3_res and "/" + aws["outputs_prefix"] + '*"' not in s3_res
+          and "/" + aws["outputs_prefix"] not in put_res and "/" + aws["inputs_prefix"] not in put_res,
+          "no inputs, nothing else in outputs/, never writes outputs/", (s3_res, put_res))
+    check(not any(fnmatch.fnmatchcase("/" + SETTINGS["ask"]["blocked_key"], pat) for pat in areach("s3:PutObject")),
+          "can't write the blocked list: a login can't switch itself back on", put_res)
     lists = [st for st in ast_ if any(a.startswith("s3:List") for a in actions_of(st))]
-    check(len(lists) == 1 and actions_of(lists[0]) == ["s3:ListBucket"] and json.dumps(lists[0].get("Condition", {})).count(ask_state) == 1,
-          "lists its own folder only, never the bucket's file names (a missing file reads as missing)", lists)
+    lprefixes = lists[0].get("Condition", {}).get("StringLike", {}).get("s3:prefix", []) if len(lists) == 1 else []
+    check(len(lists) == 1 and actions_of(lists[0]) == ["s3:ListBucket"]
+          and all(any(fnmatch.fnmatchcase(k, pat) for pat in lprefixes) for k in aneed["read"] if not k.startswith(aws["outputs_prefix"]))
+          and not any(pat.endswith("/*") and pat.count("/") <= 1 for pat in lprefixes),
+          "lists only the files it reads in state/ask/, never the bucket's file names (a missing file reads as missing)", lists)
     akms = sorted(a for st in ast_ for a in actions_of(st) if a.startswith("kms:"))
     check(akms == ["kms:Decrypt", "kms:GenerateDataKey"], "the key: decrypt and a data key, for S3 to use (nothing else)", akms)
     assm = [st for st in ast_ if any(a.startswith("ssm:") for a in actions_of(st))]

@@ -661,6 +661,16 @@ Read a file's entry before changing that file, and update the entry in the same 
   ID token to the email claims; "openid" alone carries every attribute the client may read. The
   page now asks for "openid" (ask_box_test checks it), and a token without custom:person gets a
   403 that says so, never a 401 the page reads as "your sign-in ran out" (ask_lambda_test).
+  Then the first real question: "Internal Server Error". The Ask function's log: AccessDenied on
+  GetObject state/ask/blocked.json. Its role came from the usage key's prefix, "state/ask/usage-",
+  the very bug fixed in the admin function on 30 Nov and not looked for here; the ledger write
+  would have failed next. The old infra checks passed because they looked for that same prefix.
+  Now the Ask handler lists its files too (handler.files(): the export, the blocked list, the
+  month's counts, the ledger; writes the counts and the ledger, never the blocked list), the role
+  is built from that list, ask_lambda_test holds the code to it, infra_test holds the role to it,
+  and security_check asks AWS 3 more questions (reads the blocked list, writes the ledger, can't
+  write the blocked list): 80 in all. The lesson, now a habit: when a bug's cause is a pattern,
+  search for the pattern everywhere before closing it.
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write

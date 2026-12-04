@@ -172,17 +172,22 @@ def ask_cases(b, i, o, st, api_key, other, signing, key):
     """The Ask box (26 Nov 2026): reachable by any signed-in CS login, so its role reads the
     export and its own state/ask/ and writes only there: no inputs, no other output, no
     delete, one secret. Controls first, so an all-deny mistake shows as a FAIL too."""
-    mine = SETTINGS["ask"]["usage_key"].split("{")[0]
+    ask = SETTINGS["ask"]
+    usage = ask["usage_key"].format(month="2026-11")
     return [
         ("ask", "s3:GetObject", f"{b}/{o}views_data.json", ALLOW, "control: Ask box: reads the engine's export", False),
-        ("ask", "s3:PutObject", f"{b}/{mine}usage-2026-11.json", ALLOW, "control: Ask box: writes its own counts", False),
+        ("ask", "s3:PutObject", f"{b}/{usage}", ALLOW, "control: Ask box: writes its own counts", False),
+        # 4 Dec 2026: the blocked list and the ledger were out of reach (its role had state/ask/usage-* only)
+        ("ask", "s3:GetObject", f"{b}/{ask['blocked_key']}", ALLOW, "control: Ask box: reads the blocked list", False),
+        ("ask", "s3:PutObject", f"{b}/{ask['ledger_key']}", ALLOW, "control: Ask box: writes its AI ledger", False),
+        ("ask", "s3:PutObject", f"{b}/{ask['blocked_key']}", DENY, "Ask box: can't write the blocked list (no switching itself back on)", False),
         ("ask", "ssm:GetParameter", api_key, ALLOW, "control: Ask box: reads the API key", False),
         ("ask", "s3:GetObject", f"{b}/{i}crm_accounts.csv", DENY, "Ask box: can't read the inputs", False),
         ("ask", "s3:GetObject", f"{b}/{o}flags_churn.csv", DENY, "Ask box: nothing else in outputs/", False),
         ("ask", "s3:GetObject", f"{b}/{st}action_log.csv", DENY, "Ask box: nothing else in state/", False),
         ("ask", "s3:PutObject", f"{b}/{o}views_data.json", DENY, "Ask box: can't change the export", False),
         ("ask", "s3:PutObject", f"{b}/{st}action_log.csv", DENY, "Ask box: can't write outside state/ask/", False),
-        ("ask", "s3:DeleteObject", f"{b}/{mine}usage-2026-11.json", DENY, "Ask box: can't delete, even its own counts", False),
+        ("ask", "s3:DeleteObject", f"{b}/{usage}", DENY, "Ask box: can't delete, even its own counts", False),
         ("ask", "s3:GetObject", f"{b}/{o}views_data.json", DENY, "Ask box: plain HTTP refused", True),
         ("ask", "ssm:GetParameter", signing, DENY, "Ask box: can't read the Slack secrets", False),
         ("ask", "ssm:GetParameter", other, DENY, "Ask box: no other secret", False),
