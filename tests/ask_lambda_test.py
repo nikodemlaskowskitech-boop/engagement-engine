@@ -117,6 +117,10 @@ print("\nWho may ask")
 s3 = bucket()
 check(call(Q, s3=s3)[0] == 401, "no sign-in: refused")
 check(call(Q, person="csm_nobody", s3=s3)[0] == 403, "a login linked to nobody in the CS team: refused")
+ev = {"requestContext": {"authorizer": {"jwt": {"claims": {"sub": "login-1", "email": "a@example.com"}}}}, "body": json.dumps(Q)}
+r = handler.handler(ev, None, s3=s3, client=StandIn("x"), now=NOW)
+check(r["statusCode"] == 403 and "no page" in json.loads(r["body"])["error"],
+      "signed in but the token has no custom:person: 403 and why, never 401 (read as 'sign-in ran out', 4 Dec 2026)", r)
 code, body = call(Q, person=other["owner_id"], s3=s3)
 check(code == 403 and "on your page" in body["error"], f"an account not on that person's page ({other['owner_id']}): refused", body)
 check(not s3.writes, "nothing written for a refused question")
