@@ -156,9 +156,12 @@ def _ask(account_id, question, dry_run, client, gatherer):
                         model=llm.MODEL, max_tokens=int(CONF["max_output_tokens"]), system=SYSTEM_PROMPT,
                         messages=[{"role": "user", "content": f"Question: {asked}\n\nSources:\n\n{sent}"}])
     draft = "".join(b.text for b in response.content if b.type == "text")
+    if response.stop_reason == "max_tokens":       # said to the person asking in their words; the
+        print(f"ask: cut off at [ask] max_output_tokens ({CONF['max_output_tokens']})", file=sys.stderr)   # setting, to the log
+        raise Refused("The answer ran past its length limit, so it isn't shown (a cut-off answer could "
+                      "drop its sources). Try a narrower question, e.g. about one topic or one month.")
     if response.stop_reason != "end_turn" or not draft.strip():
-        raise Refused(f"No answer: the model stopped with '{response.stop_reason}' "
-                      f"(raise [ask] max_output_tokens?)")
+        raise Refused(f"No answer this time (the model stopped early: {response.stop_reason}). Try again.")
     result["checks"] = handover.check(draft, sent, {"DATA"} | {d["id"] for d in chosen})
     result["answer"] = handover.restore(draft, key)
     return result

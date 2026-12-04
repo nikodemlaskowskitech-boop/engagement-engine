@@ -671,6 +671,11 @@ Read a file's entry before changing that file, and update the entry in the same 
   and security_check asks AWS 3 more questions (reads the blocked list, writes the ledger, can't
   write the blocked list): 80 in all. The lesson, now a habit: when a bug's cause is a pattern,
   search for the pattern everywhere before closing it.
+  And the first answer: the model stopped at [ask] max_output_tokens (600) before finishing, and
+  the reviewer saw "raise [ask] max_output_tokens?". Now 1500 (the prompt still asks for 150
+  words; the room covers citations; at most about 2 cents a question), and a cut-off answer is
+  refused in the asker's words ("ran past its length limit ... try a narrower question"), the
+  setting's name going to the log only (ask_test).
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write

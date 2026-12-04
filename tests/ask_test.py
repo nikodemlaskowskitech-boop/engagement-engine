@@ -101,7 +101,11 @@ check("999" in res["checks"]["unverified_numbers"] and "7640" not in res["checks
 check(model.sent[0]["system"] == ask.SYSTEM_PROMPT and model.sent[0]["max_tokens"] == int(SETTINGS["ask"]["max_output_tokens"]),
       "its own instructions and output cap from settings")
 msg = refused(lambda: ask.ask(ACC, "What happened?", client=StandIn("Half an ans", stop="max_tokens")))
-check(msg and "No answer" in msg, "a cut-off answer is refused, not shown", msg)
+check(msg and "length limit" in msg and "Half an ans" not in msg, "a cut-off answer is refused, not shown", msg)
+check("max_output_tokens" not in msg and "[ask]" not in msg,
+      "...in the asker's words: no setting's name (4 Dec 2026: a reviewer saw 'raise [ask] max_output_tokens?')", msg)
+msg = refused(lambda: ask.ask(ACC, "What happened?", client=StandIn("", stop="refusal")))
+check(msg and "Try again" in msg, "another early stop: refused, said plainly", msg)
 
 print("\nMoney")
 with llm.LEDGER.open(encoding="utf-8") as f:
