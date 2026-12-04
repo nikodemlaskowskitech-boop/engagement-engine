@@ -1,7 +1,7 @@
 """
 Is anyone looking at the demo site? (18 Nov 2026.) Counts CloudFront's visit logs (see
 site_logs.py): visitors, page views, searches and countries per day, the pages opened and
-where people came from. Counts only: the logs hold no IP address and no cookie.
+where people came from, and how many went past the home page (the likely people: 4 Dec 2026). Counts only: the logs hold no IP address and no cookie.
 
     python visitors.py            the last [aws] site_visit_days days (all the logs kept)
 
@@ -61,7 +61,11 @@ def summarize(records, domain, bots):
             robots += page
             continue
         day, country = val(r, "date") or "?", val(r, "c-country") or "??"
-        d = days.setdefault(day, {"views": 0, "searches": 0, "visitors": set(), "countries": Counter()})
+        d = days.setdefault(day, {"views": 0, "searches": 0, "visitors": set(), "deeper": set(), "countries": Counter()})
+        # past the home page (4 Dec 2026): a role page, the search page or a search. Most "visitors"
+        # open the home page only, often crawlers that don't say they're bots; this is the likely people
+        if search or stem not in ("/", "/index.html"):
+            d["deeper"].add((day, country, agent))
         if search:
             d["searches"] += 1
             continue
@@ -74,7 +78,8 @@ def summarize(records, domain, bots):
         ref = urlparse(val(r, "cs(Referer)") or "").netloc.lower().removeprefix("www.")
         if not domain or ref != domain.lower():                       # moving between our own pages isn't a source
             sources[ref or "(direct or hidden)"] += 1
-    return {"days": {k: {**v, "visitors": len(v["visitors"])} for k, v in sorted(days.items())},
+    return {"days": {k: {**v, "visitors": len(v["visitors"]), "deeper": len(v["deeper"] & v["visitors"])}
+                     for k, v in sorted(days.items())},
             "pages": pages, "sources": sources, "countries": countries, "owner": owner, "bots": robots}
 
 
@@ -83,14 +88,17 @@ def report(s, keep_days):
     if not s["days"]:
         lines.append("  No visits yet (besides yours and bots).")
     else:
-        lines.append(f"  {'date':<11} {'visitors':>8} {'page views':>11} {'searches':>9}  countries")
+        lines.append(f"  {'date':<11} {'visitors':>8} {'past home':>9} {'page views':>11} {'searches':>9}  countries")
         for day, d in s["days"].items():
-            lines.append(f"  {day:<11} {d['visitors']:>8} {d['views']:>11} {d['searches']:>9}  "
+            lines.append(f"  {day:<11} {d['visitors']:>8} {d['deeper']:>9} {d['views']:>11} {d['searches']:>9}  "
                          + ", ".join(f"{c} {n}" for c, n in d["countries"].most_common()))
         tv = sum(d["visitors"] for d in s["days"].values())
         lines.append(f"  Total: about {tv} visitor{'s' if tv != 1 else ''}, "
                      f"{sum(d['views'] for d in s['days'].values())} page views, "
                      f"{sum(d['searches'] for d in s['days'].values())} searches")
+        deep = sum(d["deeper"] for d in s["days"].values())
+        lines.append(f"  Went past the home page: {deep} of {tv} ({round(100 * deep / tv) if tv else 0}%): the likely people. "
+                     "The rest opened the home page only, often crawlers that don't say they're bots.")
         lines.append("  Countries: " + ", ".join(f"{c} {n}" for c, n in s["countries"].most_common()))
         lines.append("  Pages: " + ", ".join(f"{p} {n}" for p, n in s["pages"].most_common(8)))
         lines.append("  Came from: " + ", ".join(f"{h} {n}" for h, n in s["sources"].most_common(6)))
