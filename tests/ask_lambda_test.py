@@ -51,6 +51,9 @@ class Missing(Exception):
         self.response = {"Error": {"Code": "NoSuchKey"}}
 
 
+TOUCHED = {"read": set(), "write": set()}     # every key any test bucket saw (head, get, put)
+
+
 class FakeS3:
     def __init__(self, objects):
         self.objects, self.writes = dict(objects), []
@@ -61,18 +64,21 @@ class FakeS3:
 
     def head_object(self, Bucket, Key, ExpectedBucketOwner=None):
         self._owner(ExpectedBucketOwner)
+        TOUCHED["read"].add(Key)
         if Key not in self.objects:
             raise Missing()
         return {"ETag": '"%d"' % hash(self.objects[Key])}
 
     def get_object(self, Bucket, Key, ExpectedBucketOwner=None):
         self._owner(ExpectedBucketOwner)
+        TOUCHED["read"].add(Key)
         if Key not in self.objects:
             raise Missing()
         return {"Body": io.BytesIO(self.objects[Key])}
 
     def put_object(self, Bucket, Key, Body, ExpectedBucketOwner=None, **kw):
         self._owner(ExpectedBucketOwner)
+        TOUCHED["write"].add(Key)
         self.objects[Key] = Body
         self.writes.append(Key)
 
@@ -192,6 +198,14 @@ names = {p.name for p in OUT.iterdir()}
 check({"handler.py", "ask.py", "documents.jsonl", "cockpit"} <= names, "the handler, ask.py, the redacted file, the cockpit's parts")
 check(not (OUT / "stories").exists() and "answer_key.json" not in names and (OUT / "documents.jsonl").read_bytes()
       == (ROOT / SETTINGS["search"]["site_documents_file"]).read_bytes(), "no story folder, no answer key: only the redacted file")
+
+print("\nThe files it touches (its role must reach each one: tests/infra_test.py)")
+listed = handler.files(NOW.strftime("%Y-%m"))
+check(TOUCHED["read"] <= set(listed["read"]), "reads only the files handler.files() lists", sorted(TOUCHED["read"] - set(listed["read"])))
+check(TOUCHED["write"] <= set(listed["write"]), "writes only the files handler.files() lists", sorted(TOUCHED["write"] - set(listed["write"])))
+check(set(listed["read"]) <= TOUCHED["read"] and set(listed["write"]) <= TOUCHED["write"], "...and every listed file is used (no stale entry)",
+      sorted((set(listed["read"]) - TOUCHED["read"]) | (set(listed["write"]) - TOUCHED["write"])))
+check(SETTINGS["ask"]["blocked_key"] not in listed["write"], "the blocked list is read, never written: the Ask box can't switch a login back on")
 
 print(f"\n{'All passed' if not failed else f'{failed} failed'}")
 sys.exit(1 if failed else 0)

@@ -131,7 +131,8 @@ class FakeIAM:
                    or ("ScheduleRole" in role and action == "lambda:InvokeFunction" and "RunEngine" in res)
                    or ("CrawlerRole" in role and action == "s3:GetObject" and "/outputs/tables/" in res)
                    or ("AskServiceRole" in role and not http and ((action == "s3:GetObject" and res.endswith("/outputs/views_data.json"))
-                                                                  or (action in ("s3:GetObject", "s3:PutObject") and "/state/ask/" in res)
+                                                                  or (action == "s3:GetObject" and "/state/ask/" in res)
+                                                                  or (action == "s3:PutObject" and "/state/ask/" in res and not res.endswith("/blocked.json"))
                                                                   or (action == "ssm:GetParameter" and "anthropic-api-key" in res)))
                    or ("cairnpath-admin-fn" in role and not http and (
                        (action in ("s3:GetObject", "s3:PutObject") and "/state/admin/" in res)
@@ -196,6 +197,9 @@ leaky = FakeIAM(leak=lambda role, action, res: "AskServiceRole" in role and acti
 bad = [r for r in sc.run(FakeCfn(), leaky, FakeS3(), ACCOUNT, REGION, FakeKMS()) if not r["ok"]]
 check(len(bad) == 1 and bad[0]["role"] == "ask" and "inputs" in bad[0]["why"],
       "an Ask box that can read the inputs is caught (any signed-in login reaches it)", bad)
+leaky = FakeIAM(leak=lambda role, action, res: "AskServiceRole" in role and action == "s3:PutObject" and res.endswith("/blocked.json"))
+bad = [r for r in sc.run(FakeCfn(), leaky, FakeS3(), ACCOUNT, REGION, FakeKMS()) if not r["ok"]]
+check(len(bad) == 1 and "blocked list" in bad[0]["why"], "an Ask box that can write the blocked list is caught (it could switch a login back on)", bad)
 leaky = FakeIAM(leak=lambda role, action, res: "SlackListener" in role and action == "s3:GetObject")
 bad = [r for r in sc.run(FakeCfn(), leaky, FakeS3(), ACCOUNT, REGION, FakeKMS()) if not r["ok"]]
 check(len(bad) == 1 and bad[0]["role"] == "slack" and "read any data" in bad[0]["why"],
