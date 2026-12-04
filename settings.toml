@@ -700,7 +700,9 @@ public_max_results = 10
 [ask]
 # ask.py: one question about one account, answered from its facts and documents (RAG).
 top_k = 5                  # documents the search picks for the question (an account has 3 to 8)
-max_output_tokens = 600    # about 150 words, with room; a cut-off answer is refused, not shown
+max_output_tokens = 1500   # about 150 words asked for; the room covers the citations and a model that
+                           # writes long (4 Dec 2026: 600 cut off the first real answer). A cut-off
+                           # answer is still refused, not shown. At most about 2 cents a question.
 # ai_cost.py, the AI cost demo (23 Nov 2026): tokens estimated at this many characters each
 # (about 4 for English; the ledger holds the real counts), and the history sizes it projects to
 chars_per_token = 4
