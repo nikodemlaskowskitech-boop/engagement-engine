@@ -649,6 +649,13 @@ Read a file's entry before changing that file, and update the entry in the same 
   questions), and the temporary password lasts [ask] temp_password_days = 7 (3 ran out before
   the first test). The admin function answers an address AWS already has (a revoked login) with
   a clear 409, "invite this person under another address", not AWS's error name.
+  Then the real cause of the failed sign-ins: every one was refused by the token endpoint with
+  invalid_grant (CloudTrail Token_POST: one swap per try, the return address and client right;
+  checked in the browser: the PKCE challenge matched the stored verifier). AWS documents it: a
+  client asking for the email scope must be able to read email_verified as well as email. The
+  cockpit client's read attributes were email and custom:person only. Now email_verified too, and
+  infra_test checks it for any client with the email scope. (The stand-in sign-in in
+  ask_box_test can't see this: only AWS knows its own rule. The live test is the check.)
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write
