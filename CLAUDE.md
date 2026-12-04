@@ -403,5 +403,9 @@ Tests: `tests/`, one file per area (see Testing above).
   quota approved 14 Nov 2026 (1000): engine one run at a time, search capped at 5. GuardDuty trial: keep or switch off before about 5 Dec 2026.
 - Later (ARCHITECTURE.md): rules out of the page tab by tab, every script as
   `add_views` + `main()`, events uploaded as Parquet.
+- Technical backlog (4 Dec 2026, Nikodem): deploy.ps1 skips the engine run when the engine's code
+  is unchanged (compare the function's CodeSha256 before and after cdk deploy; run it whenever it
+  changed, settings included). About 8 min to 3 for deploys that touch only another function.
+  Build it when it bites: a week with 3+ deploys that didn't touch the engine.
 - Parked: AI to assist CS (a draft, not a bot that acts), calls recorded but never
   logged (spec, Feature requests), long-history handover briefs, maturity score and journey stage as QBR inputs. Detail in REFERENCE.md.
