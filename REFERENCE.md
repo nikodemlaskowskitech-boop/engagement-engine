@@ -631,6 +631,18 @@ Read a file's entry before changing that file, and update the entry in the same 
   before this part of the script has run, and a const would not exist yet (caught by the test).
   The site's content policy (data_stack.site_csp) adds exactly the Ask API's and the sign-in
   page's addresses to connect-src. tests/ask_box_test.js: 14 checks, stand-ins for both.
+  4 Dec 2026, the first real test (Nikodem): the box was at the foot of an account's timeline
+  ("needs to be front and center"), and after signing in nothing changed: AWS had the login
+  active, the page still offered the sign-in, with no word why. Now: its own "Ask AI" tab, second
+  in the bar (roles.py adds it on the public site only, when the deploy gave the ASK_* settings;
+  the page still opens on the role's first tab), with an account picker (accounts with tickets,
+  emails or calls first, from D.research, then facts only), three example questions, the answer.
+  The top of every tab says "Signed in as ... · Sign out", or "Have an invite? Ask AI". The
+  timeline keeps one line and a button to the tab on that account. The sign-in lands on the Ask
+  tab with the account picked and the cursor in the box. It is never silent: the sign-in page
+  saying no (a switched-off login), a state this tab didn't make, the code refused, the token
+  call blocked or offline, and an expired sign-in are each said on the tab in words, kept until
+  the next try. tests/ask_box_test.js: 29 checks, the four failures included.
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write
