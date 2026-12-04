@@ -643,6 +643,12 @@ Read a file's entry before changing that file, and update the entry in the same 
   saying no (a switched-off login), a state this tab didn't make, the code refused, the token
   call blocked or offline, and an expired sign-in are each said on the tab in words, kept until
   the next try. tests/ask_box_test.js: 29 checks, the four failures included.
+  The same day, the invitation email (infra/data_stack.py): AWS's default said only a username
+  and a temporary password, with no word of where to go. Now [ask] invite_subject and invite_body
+  (the site's Ask tab, {site}/#ask, the username, the password, how long it lasts, the daily
+  questions), and the temporary password lasts [ask] temp_password_days = 7 (3 ran out before
+  the first test). The admin function answers an address AWS already has (a revoked login) with
+  a clear 409, "invite this person under another address", not AWS's error name.
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write

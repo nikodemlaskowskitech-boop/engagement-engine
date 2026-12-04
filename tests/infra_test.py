@@ -382,6 +382,13 @@ if ASK:
     check(len(pools) == 1 and pp.get("AdminCreateUserConfig", {}).get("AllowAdminCreateUserOnly") is True
           and any(a.get("Name") == "person" for a in pp.get("Schema", [])),
           "one user pool, no sign-up (the admin makes each login), with the person it sees", pp.get("AdminCreateUserConfig"))
+    invite = pp.get("AdminCreateUserConfig", {}).get("InviteMessageTemplate", {})
+    ibody = json.dumps(invite.get("EmailMessage", ""))
+    check(f"https://{aws['site_domain']}/#ask" in ibody and "{username}" in ibody and "{####}" in ibody
+          and "{site}" not in ibody and "{days}" not in ibody and invite.get("EmailSubject") == SETTINGS["ask"]["invite_subject"],
+          "the invitation says where to go (the Ask tab), with the username and temporary password (4 Dec 2026)", invite)
+    check(pp.get("Policies", {}).get("PasswordPolicy", {}).get("TemporaryPasswordValidityDays") == SETTINGS["ask"]["temp_password_days"],
+          f"its temporary password lasts [ask] temp_password_days ({SETTINGS['ask']['temp_password_days']})")
     clients = list(t.find_resources("AWS::Cognito::UserPoolClient").values())
     cp = clients[0]["Properties"] if clients else {}
     check(len(clients) == 1 and cp.get("GenerateSecret") is False and cp.get("AllowedOAuthFlows") == ["code"]

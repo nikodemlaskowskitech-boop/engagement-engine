@@ -133,10 +133,17 @@ class Admin:
             return 400, {"error": "Add a note: who it's for and why (it's how you'll recognise it later)."}
         if any(e["email"] == email and e["status"] in ("invited", "active") for e in self.logins.values()):
             return 409, {"error": "That address already has a login: extend it instead."}
-        made = self.cognito.admin_create_user(
-            UserPoolId=TEAM_POOL, Username=email, DesiredDeliveryMediums=["EMAIL"],
-            UserAttributes=[{"Name": "email", "Value": email}, {"Name": "email_verified", "Value": "true"},
-                            {"Name": "custom:person", "Value": person}])
+        try:
+            made = self.cognito.admin_create_user(
+                UserPoolId=TEAM_POOL, Username=email, DesiredDeliveryMediums=["EMAIL"],
+                UserAttributes=[{"Name": "email", "Value": email}, {"Name": "email_verified", "Value": "true"},
+                                {"Name": "custom:person", "Value": person}])
+        except Exception as e:                    # 4 Dec 2026: re-inviting a revoked address showed AWS's error name
+            if (getattr(e, "response", None) or {}).get("Error", {}).get("Code") == "UsernameExistsException" \
+                    or "UsernameExists" in str(e):
+                return 409, {"error": "AWS already has a login for that address (revoked ones are kept, so the record "
+                                      "stays true). Invite this person under another address, e.g. name+demo@..."}
+            raise
         sub = next(a["Value"] for a in made["User"]["Attributes"] if a["Name"] == "sub")
         self.logins[sub] = {"email": email, "person": person, "note": note, "status": "invited",
                             "created": str(self.today), "expires": str(self._expiry(body.get("days")))}

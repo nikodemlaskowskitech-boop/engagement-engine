@@ -141,6 +141,13 @@ code, csm = call({"action": "create", "email": "peer@example.com", "note": "ex-c
 check(code == 200 and csm["person"] == "csm_1" and csm["expires"] == "2026-12-07", "a chosen page and length", csm)
 sub, sub2 = made["sub"], csm["sub"]
 
+cog2x = FakeCognito()                    # AWS already has the address (a revoked login), our registry doesn't
+cog2x.users["x@example.com"] = {"Username": "x@example.com", "Enabled": False, "UserStatus": "CONFIRMED", "Attributes": [{"Name": "sub", "Value": "x"}]}
+s3x = FakeS3()
+code, out = call({"action": "create", "email": "x@example.com", "note": "again, after a revoke"}, cog2x, s3x)
+check(code == 409 and "another address" in out["error"] and "Exception" not in out["error"],
+      "an address AWS already has (a revoked login): a clear refusal, not AWS's error name (4 Dec 2026)", out)
+
 print("\nList")
 cog.users["reviewer@example.com"]["UserStatus"] = "CONFIRMED"
 s3.objects[ASK["usage_key"].format(month="2026-11")] = json.dumps({sub: {"2026-11-29": 3, "2026-11-30": 2}}).encode()
