@@ -328,6 +328,9 @@ def build(export, template=None, out=PAGES, sandbox=False):
         meta["sandbox"] = bool(sandbox)
         if sandbox and ask_web():         # the Ask box (26 Nov 2026): only where AWS said where it is
             meta["ask"] = ask_web()
+            # its own tab, second in the bar (4 Dec 2026, Nikodem: "front and center", not at the
+            # foot of an account's timeline); the page still opens on the role's first tab
+            meta["tabs"] = meta["tabs"][:1] + ["ask"] + meta["tabs"][1:]
         if sandbox and SETTINGS.get("demo", {}).get("author"):      # the public site's who-and-why strip and tour
             # the CSM door: [demo] csm, else the first CSM (a company's own team has no Tom)
             csm = SETTINGS["demo"].get("csm") if SETTINGS["demo"].get("csm") in everyone else \

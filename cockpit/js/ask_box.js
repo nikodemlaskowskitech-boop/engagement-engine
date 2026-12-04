@@ -1,4 +1,4 @@
-  // ---------------------------------------------------------------- the Ask box (26 Nov 2026)
+  // ---------------------------------------------------------------- the Ask box (26 Nov 2026; its own tab, 4 Dec 2026)
   // The public site only (PAGE.ask: AWS told the engine where it is). A CS login signs in on the
   // team's own sign-in page, asks one question about the account open here, and gets an answer
   // from the engine's facts and the account's redacted documents, every sentence with its
@@ -19,68 +19,130 @@
     try { const p = JSON.parse(atob(askToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return p.email || "a CS login"; }
     catch (e) { return "a CS login"; }
   }
+  // the accounts on this page, by name, for the Ask tab's picker
+  function askAccounts() { return Object.values(byId).slice().sort((a, b) => a.account_name.localeCompare(b.account_name)); }
   // to the team's sign-in page; it comes back to the site's address with a one-time code
   async function askSignIn(id) {
     const ASK = askConf();
-    const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
-    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
-    askSet("verifier", verifier); askSet("state", state);
-    askSet("back", (location.pathname.split("/").pop() || "index.html") + "|" + id);
-    location.assign(ASK.login + "/oauth2/authorize?" + new URLSearchParams({
-      response_type: "code", client_id: ASK.client_id, redirect_uri: ASK.redirect, scope: "openid email",
-      state, code_challenge: challenge, code_challenge_method: "S256" }));
+    askSet("error", null);
+    try {
+      const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+      const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+      askSet("verifier", verifier); askSet("state", state);
+      askSet("back", (location.pathname.split("/").pop() || "index.html") + "|" + (id || ""));
+      location.assign(ASK.login + "/oauth2/authorize?" + new URLSearchParams({
+        response_type: "code", client_id: ASK.client_id, redirect_uri: ASK.redirect, scope: "openid email",
+        state, code_challenge: challenge, code_challenge_method: "S256" }));
+    } catch (e) {
+      askSet("error", "This browser couldn't start the sign-in (" + (e && e.name || "error") + "). Try another browser.");
+      drawAskPanel();
+    }
   }
-  // back from the sign-in page: the code becomes a token, then the page and account we came from
+  // back from the sign-in page: the code becomes a token, then the Ask tab on the account picked.
+  // Never silent (4 Dec 2026, the first real sign-in: AWS said yes, the page showed nothing and
+  // the box offered the sign-in again). Whatever stops it is written on the Ask tab, in words.
   async function askReturn() {
     const ASK = askConf();
-    const q = new URLSearchParams(location.search), code = q.get("code");
-    if (!ASK || !code) return false;
+    const q = new URLSearchParams(location.search), code = q.get("code"), err = q.get("error");
+    if (!ASK || (!code && !err)) return false;
     const [page, id] = (askGet("back") || "").split("|");
-    const ok = q.get("state") && q.get("state") === askGet("state");    // our own request, not someone else's link
-    if (ok) {
+    let problem = null;
+    if (err) problem = "The sign-in page said no: " + String(q.get("error_description") || err).slice(0, 200) + ".";
+    else if (!q.get("state") || q.get("state") !== askGet("state") || !askGet("verifier"))
+      problem = "The sign-in came back to a different tab or window than the one it started in, so this page can't finish it. Click Sign in again, in this tab.";
+    else {
       try {
         const r = await fetch(ASK.login + "/oauth2/token", { method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ grant_type: "authorization_code", client_id: ASK.client_id, code,
                                       redirect_uri: ASK.redirect, code_verifier: askGet("verifier") || "" }) });
-        const j = await r.json();
-        if (j.id_token) { askSet("token", j.id_token); askSet("until", String(Date.now() + ((j.expires_in || 3600) - 60) * 1000)); }
-      } catch (e) { /* no token: the box offers the sign-in again */ }
+        let j = {};
+        try { j = await r.json(); } catch (e) { j = {}; }
+        if (r.ok && j.id_token) { askSet("token", j.id_token); askSet("until", String(Date.now() + ((j.expires_in || 3600) - 60) * 1000)); }
+        else problem = "AWS didn't accept the sign-in code (" + String(j.error || "HTTP " + r.status).slice(0, 80) + "). Click Sign in again.";
+      } catch (e) {
+        problem = "The page couldn't reach AWS to finish the sign-in: the browser blocked the call, or you're offline. Try again; if it keeps happening, tell the admin.";
+      }
     }
+    askSet("error", problem);
     askSet("verifier", null); askSet("state", null); askSet("back", null);
-    if (id) askSet("open", id);
+    askSet("land", id || "-");                                         // land on the Ask tab, on that account
     location.replace(page && /^[\w.-]+\.html$/.test(page) ? page : location.pathname);   // the code never stays in the address
     return true;
   }
-  function askSignOut(id) {
+  function askSignOut() {
     askSet("token", null); askSet("until", null);
-    drawAsk(id);
+    askStatus(); drawAskPanel();
   }
+  // who is signed in, at the top of every tab; signed out, the way in
+  function askStatus() {
+    const host = $("ask-status");
+    if (!host) return;
+    if (!askConf()) { host.hidden = true; return; }
+    host.hidden = false;
+    if (askToken()) {
+      host.innerHTML = `Signed in as <b title="${esc(askWho())}">${esc(askWho())}</b> · <button type="button" class="linkish" id="ask-status-out">Sign out</button>`;
+      $("ask-status-out").addEventListener("click", askSignOut);
+    } else {
+      host.innerHTML = `Have an invite? <button type="button" class="linkish" id="ask-status-go">Ask AI</button>`;
+      $("ask-status-go").addEventListener("click", () => askOpen());
+    }
+  }
+  // the Ask tab, on an account if one is given
+  function askOpen(id) {
+    if (id && byId[id]) askSet("acct", id);
+    $("tl-back").hidden = true;
+    show("ask"); drawAskPanel(); window.scrollTo(0, 0);
+  }
+  function drawAskPanel() {
+    const ASK = askConf(), host = $("ask-panel");
+    if (!host || !ASK) return;
+    const err = askGet("error");
+    let x = err ? `<p class="ask-error" role="alert"><b>The sign-in didn't finish.</b> ${esc(err)}</p>` : "";
+    if (!askToken()) {
+      x += `<h2>Invite only</h2>` +
+        `<p>For invited reviewers and the CS team: the admin makes each login, and a login sees one person's page. ${ASK.daily} questions a day each. Nothing you type is kept.</p>` +
+        `<p><button class="small primary" id="ask-signin">Sign in to ask</button></p>` +
+        `<p class="note">Your invitation email has your username and a temporary password; the first sign-in asks you to choose your own.</p>`;
+      host.innerHTML = x;
+      $("ask-signin").addEventListener("click", () => askSignIn(askGet("acct") || ""));
+      return;
+    }
+    // accounts with tickets, emails or calls first (an answer from facts alone is thin), each group by name
+    const R = D.research || {}, accs = askAccounts(), docs = accs.filter((a) => R[a.account_id]), rest = accs.filter((a) => !R[a.account_id]);
+    const cur = byId[askGet("acct")] ? askGet("acct") : ((docs[0] || accs[0]) || {}).account_id;
+    const opt = (a) => `<option value="${esc(a.account_id)}"${a.account_id === cur ? " selected" : ""}>${esc(a.account_name)} (${esc(a.tier)})</option>`;
+    const ideas = ["What is the biggest risk before renewal?", "What have they complained about most?", "Is there a growth opportunity?"];
+    x += `<div class="ask-pick"><label>Account <select id="ask-acct">` +
+      (docs.length ? `<optgroup label="With tickets, emails or calls (${docs.length})">${docs.map(opt).join("")}</optgroup>` : "") +
+      (rest.length ? `<optgroup label="Facts only (${rest.length})">${rest.map(opt).join("")}</optgroup>` : "") +
+      `</select></label></div>` +
+      `<div class="fc-form"><input id="ask-q" type="text" maxlength="${ASK.max_chars}" placeholder="e.g. Why might they downsize at renewal?" aria-label="Your question">` +
+      `<button class="small primary" id="ask-go">Ask</button></div>` +
+      `<div class="chips" aria-label="Ideas">` + ideas.map((t) => `<button type="button" class="small ask-idea">${esc(t)}</button>`).join("") + `</div>` +
+      `<div id="ask-answer" role="status"></div>` +
+      `<p class="note">Signed in as ${esc(askWho())} · <button class="link" id="ask-out">Sign out</button>. People in the documents are labels (Customer A, CS 1): nothing can turn them back. Check a source before acting on it.</p>`;
+    host.innerHTML = x;
+    const pick = $("ask-acct");
+    pick.addEventListener("change", () => { askSet("acct", pick.value); $("ask-answer").innerHTML = ""; });
+    if (cur) askSet("acct", cur);
+    host.querySelectorAll(".ask-idea").forEach((b) => b.addEventListener("click", () => { $("ask-q").value = b.textContent; $("ask-q").focus(); }));
+    $("ask-go").addEventListener("click", () => askNow(pick.value));
+    $("ask-q").addEventListener("keydown", (e) => { if (e.key === "Enter") askNow(pick.value); });
+    $("ask-out").addEventListener("click", askSignOut);
+  }
+  // on an account's timeline: one line, and the way to the Ask tab on that account
   function drawAsk(id) {
     const ASK = askConf();
     const host = $("tl-ask");
     if (!host) return;
     if (!ASK || !id || !byId[id]) { host.hidden = true; host.innerHTML = ""; return; }
     host.hidden = false;
-    const tok = askToken();
-    let x = `<h2>Ask about this account</h2>`;
-    if (!tok) {
-      x += `<p class="finding small">One question about ${esc(byId[id].account_name)}, answered from the engine's facts and its own tickets, emails and call notes, every sentence with its source.</p>` +
-        `<p><button class="small primary" id="ask-signin">Sign in to ask</button></p>` +
-        `<p class="note">For the CS team and invited reviewers: the admin makes each login, and a login sees one person's page. ${ASK.daily} questions a day each. Nothing you type is kept.</p>`;
-      host.innerHTML = x;
-      $("ask-signin").addEventListener("click", () => askSignIn(id));
-      return;
-    }
-    x += `<div class="fc-form"><input id="ask-q" type="text" maxlength="${ASK.max_chars}" placeholder="e.g. Why might they downsize at renewal?" aria-label="Your question">` +
-      `<button class="small primary" id="ask-go">Ask</button></div>` +
-      `<div id="ask-answer" role="status"></div>` +
-      `<p class="note">Signed in as ${esc(askWho())} · <button class="link" id="ask-out">Sign out</button>. People in the documents are labels (Customer A, CS 1): nothing can turn them back. Check a source before acting on it.</p>`;
-    host.innerHTML = x;
-    $("ask-go").addEventListener("click", () => askNow(id));
-    $("ask-q").addEventListener("keydown", (e) => { if (e.key === "Enter") askNow(id); });
-    $("ask-out").addEventListener("click", () => askSignOut(id));
+    host.innerHTML = `<h2>Ask AI about this account</h2>` +
+      `<p class="finding small">One question about ${esc(byId[id].account_name)}, answered from the engine's facts and its own tickets, emails and call notes, every sentence with its source.</p>` +
+      `<p><button class="small primary" id="tl-ask-go">Ask AI about ${esc(byId[id].account_name)}</button></p>`;
+    $("tl-ask-go").addEventListener("click", () => askOpen(id));
   }
   async function askNow(id) {
     const ASK = askConf();
@@ -94,7 +156,7 @@
       try { j = await r.json(); } catch (e) { j = {}; }
     } catch (e) { r = null; }
     go.disabled = false;
-    if (r && r.status === 401) { askSignOut(id); return; }            // the sign-in ran out: offer it again
+    if (r && r.status === 401) { askSet("error", "Your sign-in ran out (it lasts an hour). Sign in again to keep asking."); askSignOut(); return; }
     if (!r || !r.ok) {
       out.innerHTML = `<p class="note bad">${esc((j && (j.error || j.message)) || "No answer this time. Try again in a minute.")}</p>`;
       return;
@@ -110,10 +172,19 @@
                      : `<p class="note">Every sentence cites a source; every number traces back to one.</p>`) +
       `<p class="note">Data as of ${fmtFull(j.as_of)}. ${plural(j.questions_left_today, "question")} left today.</p>`;
   }
-  // on load: back from the sign-in page, or back on the account the sign-in started from
+  // on load: back from the sign-in page (it reloads), or landing on the Ask tab after it
   if (askConf()) {
+    $("tab-ask").addEventListener("click", drawAskPanel);
     askReturn().then((left) => {
-      const id = !left && askGet("open");
-      if (id && byId[id]) { askSet("open", null); openAccount(id); const h = $("tl-ask"); if (h) h.scrollIntoView({ block: "start" }); }
+      if (left) return;
+      askStatus();
+      const land = askGet("land");
+      if (land) {
+        askSet("land", null);
+        askOpen(land !== "-" ? land : null);
+        const q = $("ask-q"); if (q) q.focus();
+      } else if (current === "ask") drawAskPanel();                   // a link straight to it: #ask
     });
+  } else {                                                           // the laptop: no Ask tab at all
+    for (const k of ["tab-ask", "view-ask"]) { const n = $(k); if (n) n.remove(); }
   }

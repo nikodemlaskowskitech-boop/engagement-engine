@@ -100,7 +100,7 @@ Docs-only PRs need none.
 | `infra/lambdas/admin/`, [admin], [ask] blocked_key | `tests/admin_lambda_test.py` (each action on fakes; revoke is immediate; the audit log), `tests/ask_lambda_test.py` |
 | `infra/lambdas/ask/`, `ask.py`, [ask] | `tests/ask_lambda_test.py` (the Ask box's function: who may ask, the caps, only counts kept), `tests/ask_test.py` |
 | `admin.py`, `admin/` | `node tests/admin_page_test.js` (the admin page: localhost only, its content policy, the sign-in, each action, text never HTML) |
-| `cockpit/js/ask_box.js`, `roles.ask_web()` | `node tests/ask_box_test.js` (the Ask box on the site: the sign-in round trip, PKCE, asking, refusals), plus the cockpit row |
+| `cockpit/js/ask_box.js`, `roles.ask_web()` | `node tests/ask_box_test.js` (the Ask AI tab on the site: the sign-in round trip, PKCE, who is signed in, asking, refusals, each sign-in failure said in words), plus the cockpit row |
 | `infra/bundle.py`, `infra/lock_lambda.py`, `infra/locks/`, a pin a Lambda uses | `tests/lambda_lock_test.py` |
 | `upload.py` / `pull_clicks.py` / `site_cert.py` / `put_key.py` / `request_briefs.py` / `after_deploy.py`, `deploy.ps1` | its own `tests/<name>_test.py` (`deploy.ps1`: `tests/after_deploy_test.py`) |
 | `guardduty_report.py` / `access_report.py` | its own `tests/<name>_test.py` |

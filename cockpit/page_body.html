@@ -64,6 +64,7 @@
     <div class="brand">
       <div class="logo"><svg role="img" aria-label="Cairnpath logo" viewBox="0 0 48 56"><use href="#logo-path"></use></svg><div><h1>Cairnpath</h1><span class="tag">CS cockpit</span></div></div>
       <span class="asof" id="asof"></span>
+      <span class="ask-status" id="ask-status" hidden></span>
       <span class="doors" id="doors" hidden><a id="door-leader">Leader</a><a id="door-csm">CSM</a></span>
       <label class="page-switch" id="page-switch-wrap" hidden><span id="page-switch-label">Viewing as</span> <select id="page-switch">__PAGE_OPTIONS__</select></label>
     </div>
@@ -76,6 +77,7 @@
       <button role="tab" id="tab-mybook" data-view="mybook" aria-selected="false">My book</button>
       <button role="tab" id="tab-tasks" data-view="tasks" aria-selected="false">Operational</button>
       <button role="tab" id="tab-outcomes" data-view="outcomes" aria-selected="false">Did it work?</button>
+      <button role="tab" id="tab-ask" data-view="ask" aria-selected="false">Ask AI</button>
       <button role="tab" id="tab-timeline" data-view="timeline" aria-selected="false">Account timeline</button>
       <button role="tab" id="tab-onboarding" data-view="onboarding" aria-selected="false">Programmes</button>
       <button role="tab" id="tab-team" data-view="team" aria-selected="false">CS team</button>
@@ -436,6 +438,11 @@
         <div class="pinbar" id="oc-pinbar" hidden><button class="link" id="oc-pin"></button></div>
         <div class="tablewrap" id="oc-list"></div>
       </div>
+    </section>
+
+    <section class="view" id="view-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
+      <p class="finding">Pick an account and ask one question. The answer comes from the engine's facts and the account's own tickets, emails and call notes, every sentence with its source.</p>
+      <div class="panel" id="ask-panel"></div>
     </section>
 
     <section class="view" id="view-timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>

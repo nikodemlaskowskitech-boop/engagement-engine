@@ -79,18 +79,23 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     route.fulfill({ status: answer.status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   });
 
-  console.log("\nBefore signing in");
-  const open = async (file) => {
-    await p.goto(site + file); await p.waitForTimeout(400);
-    await p.click("#tab-timeline");
-    await p.evaluate((id) => { const s = document.getElementById("tl-account"); s.value = id; s.dispatchEvent(new Event("change")); }, ACC);
-    await p.waitForTimeout(300);
-  };
-  await open("csm_anna.html");
-  check(await p.isVisible("#tl-ask") && await p.isVisible("#ask-signin"), `account ${ACC}: "Sign in to ask"`);
+  console.log("\nFront and centre (4 Dec 2026)");
+  await p.goto(site + "csm_anna.html"); await p.waitForTimeout(400);
+  const tabs = await p.$$eval("nav[role=tablist] [role=tab]", (bs) => bs.map((b) => b.id));
+  check(tabs[1] === "tab-ask" && (await p.textContent("#tab-ask")) === "Ask AI", "an \"Ask AI\" tab, second in the bar", tabs.join(", "));
+  check(await p.isVisible("#ask-status") && (await p.textContent("#ask-status")).includes("Have an invite?"),
+        "at the top of every tab: \"Have an invite? Ask AI\"", await p.textContent("#ask-status"));
+  await p.click("#ask-status-go"); await p.waitForTimeout(200);
+  check(await p.isVisible("#view-ask") && await p.isVisible("#ask-signin"), "...which opens the Ask tab, with Sign in to ask");
+  await p.click("#tab-timeline");
+  await p.evaluate((id) => { const s = document.getElementById("tl-account"); s.value = id; s.dispatchEvent(new Event("change")); }, ACC);
+  await p.waitForTimeout(300);
+  check(await p.isVisible("#tl-ask-go"), `on account ${ACC}'s timeline: a button to ask about it`);
 
   console.log("\nThe sign-in round trip");
-  await p.click("#ask-signin"); await p.waitForTimeout(1200);
+  await p.click("#tl-ask-go"); await p.waitForTimeout(200);
+  check(await p.isVisible("#view-ask") && await p.isVisible("#ask-signin"), "...it opens the Ask tab");
+  await p.click("#ask-signin"); await p.waitForTimeout(1400);
   const a = authorize ? Object.fromEntries(authorize.searchParams) : {};
   check(a.response_type === "code" && a.client_id === CLIENT && a.redirect_uri === site && a.code_challenge_method === "S256"
         && (a.code_challenge || "").length >= 43 && (a.state || "").length >= 16 && a.scope === "openid email",
@@ -100,24 +105,68 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
         "back: the one-time code becomes a token with the PKCE verifier, no secret", tokenBody && tokenBody.toString());
   await p.waitForTimeout(600);
   check(!p.url().includes("code=") && new URL(p.url()).pathname.endsWith("/csm_anna.html"), "the code left the address, and we're back on the page we started from", p.url());
-  check(await p.inputValue("#tl-account") === ACC && await p.isVisible("#ask-q"), "...on the same account, with the question box");
+  check(await p.isVisible("#view-ask") && await p.inputValue("#ask-acct") === ACC && await p.isVisible("#ask-q"),
+        "...on the Ask tab, the account picked, the question box ready");
+  check((await p.textContent("#ask-status")).includes("Signed in as reviewer@example.com"), "the top says who is signed in", await p.textContent("#ask-status"));
+  check(await p.evaluate(() => document.activeElement && document.activeElement.id) === "ask-q", "the cursor is in the question box");
   const stores = await p.evaluate(() => ({ local: Object.keys(localStorage).filter((k) => k.startsWith("ask:")), session: Object.keys(sessionStorage) }));
   check(!stores.local.length && stores.session.includes("ask:token") && !stores.session.includes("ask:verifier"),
         "the token stays in this tab only (never localStorage); the verifier is gone", JSON.stringify(stores));
+  await p.click("#tab-tasks"); await p.waitForTimeout(150);
+  check(!(await p.isVisible("#view-ask")) && (await p.textContent("#ask-status")).includes("Signed in as"), "on another tab: still says who is signed in");
+  await p.click("#tab-ask"); await p.waitForTimeout(150);
 
   console.log("\nAsking");
+  await p.click(".ask-idea >> nth=0");
+  check((await p.inputValue("#ask-q")).length > 10, "an idea fills the question box");
   await p.fill("#ask-q", "Why might they downsize at renewal?"); await p.click("#ask-go"); await p.waitForTimeout(500);
   check(asked.length === 1 && asked[0].auth === "Bearer " + fake && asked[0].body.account_id === ACC
-        && asked[0].body.question === "Why might they downsize at renewal?", "the question goes with the sign-in token, for this account", JSON.stringify(asked[0]));
+        && asked[0].body.question === "Why might they downsize at renewal?", "the question goes with the sign-in token, for the account picked", JSON.stringify(asked[0]));
   const shown = await p.textContent("#ask-answer");
   check(shown.includes("reduce the contract") && shown.includes("[C1] Call: account review") && shown.includes("999")
         && shown.includes("19 questions left today"), "the answer, its sources, what's unverified, and the questions left", shown);
+  const other = await p.$$eval("#ask-acct option", (os) => os.map((o) => o.value));
+  await p.selectOption("#ask-acct", other.find((v) => v !== ACC));
+  check((await p.textContent("#ask-answer")) === "", "another account picked: the old answer goes");
+  await p.selectOption("#ask-acct", ACC);
   answer = { status: 429, error: "That's today's 20 questions. More tomorrow." };
-  await p.click("#ask-go"); await p.waitForTimeout(400);
+  await p.fill("#ask-q", "And now?"); await p.click("#ask-go"); await p.waitForTimeout(400);
   check((await p.textContent("#ask-answer")).includes("today's 20 questions"), "a refusal shows its reason");
   answer = { status: 401, error: "Unauthorized" };
   await p.click("#ask-go"); await p.waitForTimeout(400);
-  check(await p.isVisible("#ask-signin"), "an expired sign-in: the box offers it again");
+  check(await p.isVisible("#ask-signin") && (await p.textContent("#ask-panel")).includes("ran out"),
+        "an expired sign-in: says so, and offers the sign-in again", await p.textContent("#ask-panel"));
+  check((await p.textContent("#ask-status")).includes("Have an invite?"), "...and the top no longer says signed in");
+
+  console.log("\nNever silent: each way the sign-in can fail is said on the page (4 Dec 2026)");
+  const failing = async (setup, expect, name) => {
+    const c = await b.newContext(), q = await c.newPage();
+    q.on("pageerror", (e) => errors.push(e.message));
+    await setup(c);
+    await q.goto(site + "csm_anna.html#ask"); await q.waitForTimeout(400);
+    await q.click("#ask-signin"); await q.waitForTimeout(1400);
+    const text = await q.textContent("#ask-panel").catch(() => "");
+    check(await q.isVisible(".ask-error") && expect.test(text) && await q.isVisible("#ask-signin") && !q.url().includes("code="), name, text);
+    await c.close();
+  };
+  await failing(async (c) => {                                         // the first real sign-in, 4 Dec: AWS says yes, the swap fails
+    await c.route(LOGIN + "/oauth2/authorize**", (r) => { const u = new URL(r.request().url());
+      r.fulfill({ status: 302, headers: { Location: `${u.searchParams.get("redirect_uri")}?code=c&state=${u.searchParams.get("state")}` } }); });
+    await c.route(LOGIN + "/oauth2/token", (r) => r.abort("blockedbyclient"));
+  }, /couldn't reach AWS/, "the token call blocked or offline: \"couldn't reach AWS\"");
+  await failing(async (c) => {
+    await c.route(LOGIN + "/oauth2/authorize**", (r) => { const u = new URL(r.request().url());
+      r.fulfill({ status: 302, headers: { Location: `${u.searchParams.get("redirect_uri")}?code=c&state=${u.searchParams.get("state")}` } }); });
+    await c.route(LOGIN + "/oauth2/token", (r) => r.fulfill({ status: 400, headers: { ...cors, "Content-Type": "application/json" }, body: '{"error":"invalid_grant"}' }));
+  }, /didn't accept the sign-in code \(invalid_grant\)/, "the code refused: says AWS's reason");
+  await failing(async (c) => {
+    await c.route(LOGIN + "/oauth2/authorize**", (r) => { const u = new URL(r.request().url());
+      r.fulfill({ status: 302, headers: { Location: `${u.searchParams.get("redirect_uri")}?error=access_denied&error_description=User+is+disabled&state=${u.searchParams.get("state")}` } }); });
+  }, /said no: User is disabled/, "the sign-in page said no (a switched-off login): says so");
+  await failing(async (c) => {
+    await c.route(LOGIN + "/oauth2/authorize**", (r) => { const u = new URL(r.request().url());
+      r.fulfill({ status: 302, headers: { Location: `${u.searchParams.get("redirect_uri")}?code=c&state=someone-elses` } }); });
+  }, /different tab or window/, "back with a state this tab didn't make: says to sign in again here");
 
   console.log("\nA link someone else made");
   const ctx2 = await b.newContext(), p2 = await ctx2.newPage();
@@ -125,6 +174,7 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
   await ctx2.route(LOGIN + "/oauth2/token", (route) => { swapped = true; route.fulfill({ status: 200, body: "{}" }); });
   await p2.goto(site + "index.html?code=stolen&state=not-ours"); await p2.waitForTimeout(800);
   check(!swapped && !p2.url().includes("code="), "a code with a state we didn't make is never swapped for a token, and leaves the address", p2.url());
+  check(await p2.isVisible("#view-ask") && !(await p2.textContent("#ask-status")).includes("Signed in"), "...and nobody is signed in");
   check(!errors.length, "no script error", errors.join(" | "));
   await b.close(); server.close();
   console.log(`\n${passed} passed, ${failed} failed`);

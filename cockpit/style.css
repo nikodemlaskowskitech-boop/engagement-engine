@@ -143,7 +143,15 @@ dl.facts dd { margin: 0; }
 .why .todo.declined { color: var(--ink-3); }
 .decline-form .fc-form, .aim-ask .fc-form { margin-top: 6px; }
 /* the Ask box (26 Nov 2026): the question line, and the answer set apart from the notes */
-#tl-ask .fc-form { display: flex; gap: 8px; margin: 6px 0 10px; }
+#tl-ask .fc-form, #ask-panel .fc-form { display: flex; gap: 8px; margin: 6px 0 10px; }
+/* the Ask AI tab and who is signed in (4 Dec 2026: front and centre, never a silent sign-in) */
+.ask-status { margin-left: auto; font-size: 0.85rem; color: var(--ink-2); }
+.ask-status:not([hidden]) + .doors, .ask-status:not([hidden]) + .doors[hidden] + .page-switch { margin-left: 0.6rem; }
+.ask-status b { color: var(--ink); display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+#ask-panel select { max-width: 100%; }
+#ask-panel .ask-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; }
+#ask-panel .chips button { font-size: 0.85rem; }
+.ask-error { border-left: 3px solid var(--critical); background: var(--critical-bg); padding: 6px 10px; margin: 8px 0; }
 #tl-ask #ask-q { flex: 1; min-width: 0; font: 400 0.95rem var(--font-body); padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .ask-answer { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin: 6px 0; }
 .chip { display: inline-block; font: 600 0.7rem var(--font-body); border-radius: 4px; padding: 1px 6px; background: var(--line); color: var(--ink-2); }

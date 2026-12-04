@@ -58,7 +58,8 @@ page).
 
 ### Demo logins and the admin (30 Nov 2026)
 
-The Ask box on the public site needs a login. Each one is made by the admin (Nikodem) on the
+The Ask box on the public site is its own tab, "Ask AI", second in the bar (4 Dec 2026), and
+the top of every tab says who is signed in. It needs a login. Each one is made by the admin (Nikodem) on the
 admin page (`python admin.py`, on the laptop only; its own sign-in with MFA) and sees one
 person's page: the leader's by default, or any owner_id from the team. A login lasts 14 days
 (extendable, at most 60 days ahead) and asks 20 questions a day. The admin can see every
