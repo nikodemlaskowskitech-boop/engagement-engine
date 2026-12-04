@@ -711,7 +711,14 @@ cost_demo_sizes = [6, 50, 500]
 daily_questions_per_person = 20
 question_chars = 500          # longer is refused before anything runs
 usage_key = "state/ask/usage-{month}.json"   # {login: {day: questions}} per month
-blocked_key = "state/ask/blocked.json"       # logins switched off by the admin: refused at once, before the token runs out
+blocked_key = "state/ask/blocked.json"
+# The invitation email AWS sends a new login (4 Dec 2026: the default said only a username and a
+# password, with no word of where to go). {site} = the Ask tab on the demo site, {days} = the
+# temporary password's life, {daily} = the daily questions; {username} and
+# {####} (the temporary password) are Cognito's own and must stay. HTML is allowed.
+temp_password_days = 7     # an invitation opened a few days late still works (3 ran out on Monday's test)
+invite_subject = "Your invitation to try Cairnpath's Ask AI"
+invite_body = """Hello,<br><br>You're invited to try Ask AI on Cairnpath, a customer success demo built by Nikodem Laskowski: ask a question about an account and get an answer from its data and documents, every sentence with its source. Everything in it is fictional.<br><br>1. Open <a href="{site}">{site}</a><br>2. Click <b>Sign in to ask</b>.<br>3. Your username: <b>{username}</b><br>4. Your temporary password: <b>{####}</b> (it works for {days} days; the first sign-in asks you to choose your own).<br><br>{daily} questions a day. Nothing you type is kept."""       # logins switched off by the admin: refused at once, before the token runs out
 ledger_key = "state/ask/ai_spend.csv"        # its own ledger: the engine's run overwrites its own
 
 # The admin side (30 Nov 2026, infra/lambdas/admin, admin.py): demo logins for reviewers.

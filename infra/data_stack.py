@@ -334,6 +334,7 @@ class DataStack(Stack):
         ask_fn, self.ask_origins, self.team = None, [], None
         if aws.get("ask") and aws.get("site") and aws.get("site_domain"):
             site_address = "https://" + aws["site_domain"]        # the pages the Ask box sits on
+            ask_conf = SETTINGS["ask"]
             team = cognito.UserPool(
                 self, "TeamUsers",
                 user_pool_name="cairnpath-team",
@@ -345,7 +346,13 @@ class DataStack(Stack):
                 custom_attributes={"person": cognito.StringAttribute(min_len=1, max_len=40, mutable=True)},
                 password_policy=cognito.PasswordPolicy(min_length=12, require_lowercase=True, require_uppercase=True,
                                                        require_digits=True, require_symbols=False,
-                                                       temp_password_validity=Duration.days(3)),
+                                                       temp_password_validity=Duration.days(ask_conf["temp_password_days"])),
+                # the invitation says where to go: the Ask tab (4 Dec 2026; the default had no link)
+                user_invitation=cognito.UserInvitationConfig(
+                    email_subject=ask_conf["invite_subject"],
+                    email_body=(ask_conf["invite_body"].replace("{site}", site_address + "/#ask")
+                                .replace("{days}", str(ask_conf["temp_password_days"]))
+                                .replace("{daily}", str(ask_conf["daily_questions_per_person"])))),
                 mfa=cognito.Mfa.OPTIONAL,
                 mfa_second_factor=cognito.MfaSecondFactor(sms=False, otp=True),
                 account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
