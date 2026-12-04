@@ -656,6 +656,11 @@ Read a file's entry before changing that file, and update the entry in the same 
   cockpit client's read attributes were email and custom:person only. Now email_verified too, and
   infra_test checks it for any client with the email scope. (The stand-in sign-in in
   ask_box_test can't see this: only AWS knows its own rule. The live test is the check.)
+  Signed in at last, the first question came back 401 "Sign in first." from the Ask function
+  itself: the ID token had no custom:person. AWS documents why: scope "openid email" limits the
+  ID token to the email claims; "openid" alone carries every attribute the client may read. The
+  page now asks for "openid" (ask_box_test checks it), and a token without custom:person gets a
+  403 that says so, never a 401 the page reads as "your sign-in ran out" (ask_lambda_test).
 - `infra/data_stack.py` the Ask box (26 Nov 2026, step 2b of 4): [aws] ask = true builds a user
   pool for the CS team (no sign-up: the admin makes each login; custom:person = whose page; MFA
   optional, TOTP), its cockpit client (code flow with PKCE, no secret, reads person, can't write

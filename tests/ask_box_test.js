@@ -98,8 +98,8 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
   await p.click("#ask-signin"); await p.waitForTimeout(1400);
   const a = authorize ? Object.fromEntries(authorize.searchParams) : {};
   check(a.response_type === "code" && a.client_id === CLIENT && a.redirect_uri === site && a.code_challenge_method === "S256"
-        && (a.code_challenge || "").length >= 43 && (a.state || "").length >= 16 && a.scope === "openid email",
-        "the request is ours: code flow, PKCE (S256), our client and return address, a random state", JSON.stringify(a));
+        && (a.code_challenge || "").length >= 43 && (a.state || "").length >= 16 && a.scope === "openid",
+        "the request is ours: code flow, PKCE (S256), our client and return address, a random state; scope openid alone (so the token carries whose page)", JSON.stringify(a));
   check(tokenBody && tokenBody.get("grant_type") === "authorization_code" && tokenBody.get("code") === "one-time-code"
         && (tokenBody.get("code_verifier") || "").length >= 43 && !tokenBody.get("client_secret"),
         "back: the one-time code becomes a token with the PKCE verifier, no secret", tokenBody && tokenBody.toString());

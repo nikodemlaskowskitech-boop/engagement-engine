@@ -32,7 +32,9 @@
       askSet("verifier", verifier); askSet("state", state);
       askSet("back", (location.pathname.split("/").pop() || "index.html") + "|" + (id || ""));
       location.assign(ASK.login + "/oauth2/authorize?" + new URLSearchParams({
-        response_type: "code", client_id: ASK.client_id, redirect_uri: ASK.redirect, scope: "openid email",
+        // "openid" alone: the ID token then carries every attribute the client may read, whose page
+        // (custom:person) included; "openid email" would limit it to the email (4 Dec 2026)
+        response_type: "code", client_id: ASK.client_id, redirect_uri: ASK.redirect, scope: "openid",
         state, code_challenge: challenge, code_challenge_method: "S256" }));
     } catch (e) {
       askSet("error", "This browser couldn't start the sign-in (" + (e && e.name || "error") + "). Try another browser.");

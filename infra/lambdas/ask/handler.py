@@ -109,8 +109,11 @@ def handler(event, context, s3=None, client=None, ssm=None, now=None):
     s3 = s3 or _s3()
     claims = (((event.get("requestContext") or {}).get("authorizer") or {}).get("jwt") or {}).get("claims") or {}
     login, person = claims.get("sub"), claims.get("custom:person")
-    if not login or not person:                    # the gateway lets only signed-in calls through: belt and braces
+    if not login:                                  # the gateway lets only signed-in calls through: belt and braces
         return _answer(401, {"error": "Sign in first."})
+    if not person:                                 # signed in, but no page to answer from (4 Dec 2026: a 401 here
+        return _answer(403, {"error": "This login has no page to answer from (whose page wasn't in the sign-in). "
+                                      "Sign out and in again; if it stays, tell the admin."})   # read as "sign-in ran out"
     # switched off by the admin (30 Nov 2026): refused now, not when the token runs out (up to an hour)
     if login in json.loads(_read(s3, conf["blocked_key"], b"[]")):
         return _answer(403, {"error": "This login has been switched off."})
