@@ -367,7 +367,9 @@ class DataStack(Stack):
                     callback_urls=[site_address + "/"], logout_urls=[site_address + "/"]),
                 supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
                 prevent_user_existence_errors=True,
-                read_attributes=cognito.ClientAttributes().with_standard_attributes(email=True)
+                # the email scope needs email AND email_verified readable, or the token endpoint answers
+                # invalid_grant with nothing else (4 Dec 2026: every sign-in failed so, the code and PKCE fine)
+                read_attributes=cognito.ClientAttributes().with_standard_attributes(email=True, email_verified=True)
                                                         .with_custom_attributes("person"),
                 write_attributes=cognito.ClientAttributes().with_standard_attributes(email=True),
                 id_token_validity=Duration.hours(1), access_token_validity=Duration.hours(1),

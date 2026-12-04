@@ -382,6 +382,11 @@ if ASK:
     check(len(pools) == 1 and pp.get("AdminCreateUserConfig", {}).get("AllowAdminCreateUserOnly") is True
           and any(a.get("Name") == "person" for a in pp.get("Schema", [])),
           "one user pool, no sign-up (the admin makes each login), with the person it sees", pp.get("AdminCreateUserConfig"))
+    tclients = [v["Properties"] for v in t.find_resources("AWS::Cognito::UserPoolClient").values()]
+    scoped = [c for c in tclients if "email" in c.get("AllowedOAuthScopes", [])]
+    check(scoped and all({"email", "email_verified"} <= set(c.get("ReadAttributes", ["email", "email_verified"])) for c in scoped),
+          "a client asking for the email scope may read email and email_verified (else every sign-in is invalid_grant, 4 Dec 2026)",
+          [c.get("ReadAttributes") for c in scoped])
     invite = pp.get("AdminCreateUserConfig", {}).get("InviteMessageTemplate", {})
     ibody = json.dumps(invite.get("EmailMessage", ""))
     check(f"https://{aws['site_domain']}/#ask" in ibody and "{username}" in ibody and "{####}" in ibody
