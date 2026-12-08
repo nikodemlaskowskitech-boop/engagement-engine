@@ -15,6 +15,7 @@ Ask about one account (ask.py), with a stand-in model: no key, no cost, a tempor
 Needs DuckDB, data/ (views_data.json) and the corpus. Run: python tests/ask_test.py
 """
 import csv
+import json
 import sys
 import tempfile
 import types
@@ -87,6 +88,19 @@ check(ids[0] == "DATA" and 1 < len(ids) <= 1 + int(SETTINGS["ask"]["top_k"]) and
 other = ask.ask("acc_300", "Why is this account flagged?", dry_run=True)
 check([s["id"] for s in other["sources"]] == ["DATA"] and "the customer" in other["sent"],
       "an account without documents: answered from its facts alone, its name still hidden")
+
+# a general question shares no word with any document (8 Dec 2026: two of the Ask tab's three
+# idea buttons reached the model with the numbers alone): the newest documents instead, said so
+gen = ask.ask("acc_005", "What have they complained about most?", dry_run=True)
+gids = [s["id"] for s in gen["sources"]]
+check(gids[0] == "DATA" and len(gids) > 1 and ask.NEWEST in gen["sent"],
+      "a question matching no word: the account's newest documents, and the model is told why", gids)
+import ask_showcase                                  # noqa: E402  (its reader of the redacted file)
+views = json.loads(handover.VIEWS.read_text(encoding="utf-8"))
+gen_r = ask.ask_redacted("acc_005", "What have they complained about most?", views, ask_showcase.site_rows(), dry_run=True)
+check(len(gen_r["sources"]) > 1 and ask.NEWEST in gen_r["sent"], "the same in the AWS way (the redacted file)",
+      [s["id"] for s in gen_r["sources"]])
+check(ask.NEWEST not in r["sent"], "a question that matches: no such note")
 
 print("\nThe answer")
 first = r["asked"].split(" unhappy")[0].replace("Is ", "")       # the label the question got, e.g. Customer C

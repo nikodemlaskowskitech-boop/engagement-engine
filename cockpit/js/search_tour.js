@@ -119,6 +119,9 @@
     const flagged = D.accounts.filter((a) => a.flags.some((f) => ["churn", "expansion"].includes(f.flag)))
       .sort((a, b) => (!!((D.research || {})[b.account_id]) - !!((D.research || {})[a.account_id])) || (b.arr || 0) - (a.arr || 0));
     const mine = flagged[0];
+    // Ask AI (8 Dec 2026): the saved answers every visitor can read; the live box is invite only
+    const askStep = askConf() && askShowcase() && $("view-ask") && { v: "ask", el: "ask-show", draw: drawAskPanel, h: "Ask AI about an account",
+      p: "A question in plain words, answered from the account's numbers and its own tickets, emails and call notes: people's names removed before the model reads them, every sentence with its source, every number checked. Three real answers are saved here for anyone; invited reviewers ask their own." };
     const CSM_STEPS = [
       { v: "mybook", el: "mb-kpi", h: `Where ${me} stands`, p: `${me}'s book in the leader's own measures: ARR, ARR at risk, the upside kept apart from the risk, ARR met in the last 30 days and renewals kept. Same definitions as the leader's page, so these numbers add up to it. Value, never a count of calls.` },
       { v: "mybook", el: "mb-port-view", h: "Every account, by value at stake", p: "Why each one is flagged, in words; the last and next CS engagement; and an insight from its tickets, emails or call notes. Churn and growth apart, as the leader reports them. An insight is context: it never changes a status." },
@@ -126,6 +129,7 @@
       { v: "tasks", el: "tk-list", h: "What to pick up", p: "The queue, sorted by cash at stake per day left: a big renewal next month comes before a small one this week. Each row says what to do now, and shows the last and next engagement in place." },
       { v: "tasks", slack: true, h: "It arrives in Slack too", p: `Each task also reaches ${me} as a card in Slack: why, what to do, and buttons to take it, log the call (with any promise and its date) or say it's not needed. A click there lands on the account's timeline, tagged "via Slack". Try the buttons here: this preview is drawn from the card the engine posts.` },
       mine && { v: "timeline", acc: mine.account_id, el: "tl-why", h: `Know the account: ${mine.account_name}`, p: "Why now comes first: each flag in words, the money at stake and what to do, beside what the documents say. Then the plan and the renewal forecast, the history with what came of each meeting, the research and the usage." },
+      askStep,
       { h: "It rolls up", p: `What ${me} does here is what the leader's page reports: same measures, same accounts. Open it, or ask the documents in plain words.`,
         links: [DEMO.leader_page && ["The leader's page", DEMO.leader_page], ["Ask the documents", "search.html"]].filter(Boolean) },
     ].filter(Boolean);
@@ -150,6 +154,7 @@
         p: "Promises made to customers and how many are late, then which signals fired this month and the ARR met in 60 days by stage: is effort following the money?" },
       views.includes("outcomes") && { v: "outcomes", el: "oc-rules-panel", h: "Did it work? Keep or change the rules",
         p: "Today's flags held against what really happened at renewal, turned into decisions: each rule against its bar, keep or change, and why customers left, including what no usage signal can see." },
+      askStep,
       { h: "A page per person, and the documents", p: "Each person gets their own page, holding only their team's data. Open a CSM's morning page, or ask the tickets, emails and call notes in plain words.",
         links: [DEMO.csm_page && [`${DEMO.csm_name}'s page (a CSM)`, DEMO.csm_page], ["Ask the documents", "search.html"]].filter(Boolean) },
     ].filter(Boolean);
@@ -163,6 +168,7 @@
       document.body.classList.add("touring");
       if (s.v) {
         show(s.v);
+        if (s.draw) s.draw();
         if (s.slack) {                                   // open the first task's Slack card, once
           const b = document.querySelector("#tk-list [data-slack]");
           if (b && b.getAttribute("aria-expanded") !== "true") b.click();

@@ -722,6 +722,15 @@ temp_password_days = 7     # an invitation opened a few days late still works (3
 invite_subject = "Your invitation to try Cairnpath's Ask AI"
 invite_body = """Hello,<br><br>You're invited to try Ask AI on Cairnpath, a customer success demo built by Nikodem Laskowski: ask a question about an account and get an answer from its data and documents, every sentence with its source. Everything in it is fictional.<br><br>1. Open <a href="{site}">{site}</a><br>2. Click <b>Sign in to ask</b>.<br>3. Your username: <b>{username}</b><br>4. Your temporary password: <b>{####}</b> (it works for {days} days; the first sign-in asks you to choose your own).<br><br>{daily} questions a day. Nothing you type is kept."""       # logins switched off by the admin: refused at once, before the token runs out
 ledger_key = "state/ask/ai_spend.csv"        # its own ledger: the engine's run overwrites its own
+# The showcase (8 Dec 2026, Nikodem: "a feature presentation" for every visitor, not only the
+# invited): three real answers, saved by ask_showcase.py on the laptop through the same steps as the
+# Ask function (the redacted file only), shown on the Ask tab to anyone signed out. Questions about
+# documents, so each answer has something to cite. A stale file (a cited document changed) = FAIL in
+# tests/ask_showcase_test.py: run python ask_showcase.py again.
+showcase_file = "cockpit/ask_showcase.json"
+showcase = [["acc_012", "What is the biggest risk before renewal?"],
+            ["acc_005", "What have they complained about most?"],
+            ["acc_031", "Is there a growth opportunity?"]]
 
 # The admin side (30 Nov 2026, infra/lambdas/admin, admin.py): demo logins for reviewers.
 # Nikodem: the leader's page by default, 14 days, 20 questions a day ([ask] daily_questions_per_person).

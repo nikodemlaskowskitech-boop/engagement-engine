@@ -68,6 +68,10 @@ resend an unused invitation, or revoke: a revoked login is refused at its next q
 Nothing is deleted; every change is in the record with a date. The admin is not a cockpit
 role: the admin page shows logins and spend, never the book.
 
+Signed out, the Ask tab shows three saved answers first (8 Dec 2026, `ask_showcase.py`): real
+answers from the same steps, labelled as saved, so every visitor sees what Ask AI does without
+a login. The same on every public page; never on the in-house cockpit.
+
 ## Why each choice
 
 - **Slack, visible on the page** (23 Nov 2026): every open task shows the card its owner gets

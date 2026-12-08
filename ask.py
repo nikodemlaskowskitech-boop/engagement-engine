@@ -57,6 +57,25 @@ Rules:
 """
 
 
+NEWEST = "(No document shares a word with the question: these are the account's most recent ones.)"
+
+
+def pick(con, question, docs, account_id, mode=None):
+    """The documents for the question: the search's best matches on this account; none matched
+    (a general question: "What have they complained about most?" shares no word with a ticket)
+    = the account's newest [ask] top_k, so the answer still reads what they wrote (8 Dec 2026:
+    two of the Ask tab's three idea buttons reached the model with the numbers alone).
+    Returns (chosen, oldest first like the brief; matched or not)."""
+    k = int(CONF["top_k"])
+    hits = (search.ranked(con, question, k, account_id=account_id) if mode is None
+            else search.ranked(con, question, k, mode=mode, account_id=account_id)) if docs else []
+    if hits:
+        picked = {h["id"] for h in hits}
+        return [d for d in docs if d["id"] in picked], True
+    newest = {d["id"] for d in sorted(docs, key=lambda d: d["date"], reverse=True)[:k]}
+    return [d for d in docs if d["id"] in newest], False
+
+
 def gather(con, account_id, question):
     """The facts, the documents chosen for the question and the redaction for this account.
     Returns (sent, key, chosen documents, the cleaner) or exits with a reason."""
@@ -73,11 +92,11 @@ def gather(con, account_id, question):
         entry = {"account_id": account_id, "company": account["account_name"],
                  "helpdesk_org": account["account_name"], "email_domain": ""}
         docs, known = [], []
-    hits = search.ranked(con, question, int(CONF["top_k"]), account_id=account_id) if docs else []   # [embed] mode (23 Nov 2026)
-    picked = {h["id"] for h in hits}
-    chosen = [d for d in docs if d["id"] in picked]               # oldest first, like the brief
+    chosen, matched = pick(con, question, docs, account_id)      # [embed] mode (23 Nov 2026)
     clean, key = handover.cleaner(entry, team, facts, docs, known)
     parts = [f"[DATA] The engine's own data (usage, flags, CS touches, forecast):\n{clean(facts)}"]
+    if chosen and not matched:
+        parts.append(NEWEST)
     for d in chosen:
         parts.append(f"[{d['id']}] {clean(d['title'])} ({d['date']})\n{clean(d['text'])}")
     return "\n\n---\n\n".join(parts), key, chosen, clean
@@ -96,9 +115,7 @@ def gather_redacted(con, account_id, question, export, rows, mode="keywords"):
     entry = {"account_id": account_id, "company": account["account_name"],
              "helpdesk_org": account["account_name"], "email_domain": ""}
     docs = [r for r in rows if r["account_id"] == account_id]
-    hits = search.ranked(con, question, int(CONF["top_k"]), mode=mode, account_id=account_id) if docs else []
-    picked = {h["id"] for h in hits}
-    chosen = [d for d in docs if d["id"] in picked]               # oldest first, like the brief
+    chosen, matched = pick(con, question, docs, account_id, mode)
     clean, key = handover.cleaner(entry, team, facts, [], [])
     # The documents were labelled on their own (CS 1, Customer A per account), so "CS 1" in
     # them may be someone else than the facts' "CS 1": our team in the facts is "Our team 1"
@@ -108,6 +125,8 @@ def gather_redacted(con, account_id, question, export, rows, mode="keywords"):
     parts = ["[DATA] The engine's own data (usage, flags, CS touches, forecast). Our people here are "
              "'Our team 1, 2'; the documents label people on their own (CS 1, Customer A), so a label "
              f"in a document is not the same person as one in [DATA]:\n{ours(clean(facts))}"]
+    if chosen and not matched:
+        parts.append(NEWEST)
     for d in chosen:
         parts.append(f"[{d['id']}] {clean(d['title'])} ({d['date']})\n{clean(d['text'])}")
     asked_clean = lambda text: ours(clean(text))                                    # noqa: E731

@@ -91,6 +91,7 @@ Docs-only PRs need none.
 | `handover.py`, `stories/` | `tests/handover_test.py`, `tests/leak_check_test.py`, `tests/contacts_test.py`, `tests/redaction_fixes_test.py`, `tests/handover_cache_test.py` |
 | `llm.py`, `brief.py`, `handover.py` | `tests/ai_spend_test.py` |
 | `ask.py`, [ask], or the redaction or search it uses | `tests/ask_test.py` (stand-in model, no key) |
+| `ask_showcase.py`, [ask] showcase, its saved file, or anything that changes the redacted documents | `tests/ask_showcase_test.py` (stale = FAIL: Nikodem runs `python ask_showcase.py`), plus the cockpit row |
 | `ai_cost.py`, [ask] cost_demo_sizes | `tests/ai_cost_test.py` (no model, no key) |
 | `embed.py`, [embed], `search.py`'s meaning or hybrid | `tests/embed_test.py` (stand-in, no AWS), `tests/search_test.py` (its meaning section runs on the laptop after `python embed.py`), `tests/ai_spend_test.py` |
 | `cockpit_sync.py` | `tests/cockpit_sync_test.py` |
@@ -371,6 +372,7 @@ AI:
 - `llm.py`: the provider, budgets per feature and the spend ledger.
 - `brief.py`: QBR briefs; `handover.py`: handover briefs with redaction and the leak check.
 - `ask.py`: one question about one account, answered from its facts and the documents the search picks (RAG), cited and checked; `ask_redacted()` does it from the redacted file only (the Ask box in AWS).
+- `ask_showcase.py`: three real Ask AI answers saved for every visitor of the site (laptop, with the key; `--check` = stale or not).
 - `ai_cost.py`: the AI cost demo: one question to ask.py priced with RAG and with everything, no model call (AI_COST.md).
 - `embed.py`: search by meaning: one Titan vector (Bedrock) per redacted document, only what changed; search.py ranks keywords, meaning or both ([embed] mode).
 - `stories/`: three hand-written account stories and their answer key (tests only).
