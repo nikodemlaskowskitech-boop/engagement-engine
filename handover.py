@@ -122,7 +122,7 @@ def engine_facts(account_id, d=None):
         f"Weekly active users: {a['wau'][0]} thirteen weeks ago, {a['wau'][-1]} last week.",
     ]
     for f in a["flags"]:
-        kind = "growth upside" if f["flag"] == "expansion" else "ARR at risk"
+        kind = "growth upside" if f["flag"] in ("expansion", "growth") else "ARR at risk"   # growth hooks are upside too (8 Dec 2026)
         basis = f" ({f['value_basis']})" if f.get("value_basis") else ""      # why it isn't the whole ARR
         v = f" Engine's estimate of the {kind}: {f['value']:,.0f}{basis}." if f.get("value") else ""
         lines.append(f"Engine flag: {f['flag']} {f['status']}: {f['reasons']}.{v}")

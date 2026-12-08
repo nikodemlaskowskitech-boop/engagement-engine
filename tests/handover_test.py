@@ -90,5 +90,19 @@ for account, story in KEY.items():
           + f"; claimed {len(wrong)} thing(s) it must not" + (f" ({', '.join(wrong)})" if wrong else "")
           + f"; {len(checks.get('unknown_citations', []))} unknown citations, {len(checks.get('unverified_numbers', []))} unverified numbers")
 
+print("\n3. The facts name money the right way round")
+# 8 Dec 2026: a growth hook's value went to the model as "ARR at risk", and the model had to
+# correct it in a public answer ("treat it as upside, not risk"). Upside is upside.
+_d = json.loads(handover.VIEWS.read_text(encoding="utf-8"))
+for _flag in ("growth", "expansion", "churn"):
+    _a = next((a for a in _d["accounts"] if any(f["flag"] == _flag and f.get("value") for f in a["flags"])), None)
+    if not _a:
+        continue
+    _line = next(l for l in handover.engine_facts(_a["account_id"], _d)[2].splitlines() if l.startswith(f"Engine flag: {_flag} ") and "estimate" in l)
+    _want = "ARR at risk" if _flag == "churn" else "growth upside"
+    _ok = _want in _line
+    print(f"  {'PASS' if _ok else 'FAIL'}  the {_flag} flag's value is the {_want}" + ("" if _ok else f"  ->  {_line[:200]}"))
+    failed += not _ok
+
 print("\nFAILED" if failed else "\nOK")
 sys.exit(1 if failed else 0)
