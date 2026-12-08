@@ -786,6 +786,10 @@ Read a file's entry before changing that file, and update the entry in the same 
   (leader and CSM) gain a step, "Ask AI about an account", on the saved answers. Cost: three
   questions, about 6 cents, each time it is run. tests/ask_showcase_test.py (stand-in model),
   tests/ask_box_test.js (+14 checks).
+  The first saved file, 8 Dec 2026 (the second run: the first one's Vantage answer corrected our
+  "ARR at risk" label, fixed in #282). On the page: flags as words ("Expansion Act", "QBR coming
+  up"), a name ending in s takes s' (Nettle Foods'), the intro as plain text. The test's
+  contact check uses the leak check's own detectors (a hand-made pattern took dates for phones).
 - `handover.engine_facts()`, upside named as upside (8 Dec 2026, the showcase's first real run):
   a growth hook's value went to the model as "Engine's estimate of the ARR at risk"; only expansion
   was called growth upside. The model corrected it in the saved Vantage Insurance answer ("treat it
