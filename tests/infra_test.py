@@ -668,7 +668,7 @@ if aws.get("cost_alert_email"):
 else:
     check(not topics and not alarms, "no address in settings.local.toml: no topic, no alarms (nothing half-built)")
 
-print("\nGuardDuty: on trial, only the plans this stack needs")
+print("\nGuardDuty: kept after its trial, only the plans this stack needs")
 dets = t.find_resources("AWS::GuardDuty::Detector")
 if aws.get("guardduty"):
     feats = {f["Name"]: f["Status"] for f in next(iter(dets.values()), {}).get("Properties", {}).get("Features", [])}
