@@ -402,7 +402,7 @@ Tests: `tests/`, one file per area (see Testing above).
   (ARCHITECTURE.md, second review, M and O).
 - Bedrock quota for Claude declined again 17 Nov 2026 (new account): no need to ask; AWS
   re-evaluates by itself as usage builds. Briefs use the Anthropic API meanwhile. Lambda concurrency
-  quota approved 14 Nov 2026 (1000): engine one run at a time, search capped at 5. GuardDuty trial: keep or switch off before about 5 Dec 2026.
+  quota approved 14 Nov 2026 (1000): engine one run at a time, search capped at 5. GuardDuty: kept after its trial ended (about 5 Dec 2026; no switch-off asked); its cost shows in the AWS bill and Cost Anomaly Detection.
 - Later (ARCHITECTURE.md): rules out of the page tab by tab, every script as
   `add_views` + `main()`, events uploaded as Parquet.
 - Technical backlog (4 Dec 2026, Nikodem): deploy.ps1 skips the engine run when the engine's code
