@@ -192,6 +192,8 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     check(order[0] === "ask-show" && order[1] === "Ask your own (invite only)", "the answers first, then how to ask your own", order.join(" | "));
     check(await q.isVisible("#ask-signin"), "...and Sign in to ask is still there");
     check(txt.includes(shown[0].account_name) && txt.includes("ARR ") && txt.includes(shown[0].tier), "the account's numbers beside the answer, from the page");
+    check(!/\bqbr QBR|\b(churn|expansion|growth) [A-Z]/.test(txt), "flags read as words (\"Expansion Act\", \"QBR coming up\")", txt.match(/ARR [^“]*/));
+    check(!/s's /.test(txt), "a name ending in s takes s' (Nettle Foods' page)");
     check(txt.includes("[E1] Email: Spend review") && txt.includes("every sentence cites a source"), "its sources and the checks", txt.slice(200));
     check(/Data as of 30 Sept? 2026/.test(txt) && txt.includes("the numbers beside it are today's"), "saved on older data: said so", txt.slice(txt.indexOf("Checked"), txt.indexOf("Checked") + 200));
     check(await q.evaluate(() => !window.pwned && !document.querySelector("#ask-show img")) && txt.includes("<img src=x"),

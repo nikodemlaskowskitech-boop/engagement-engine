@@ -1,0 +1,151 @@
+{
+ "saved": "2026-12-08",
+ "as_of": "2026-10-18",
+ "model": "claude-sonnet-5-5",
+ "answers": [
+  {
+   "account_id": "acc_012",
+   "account_name": "Nettle Foods",
+   "question": "What is the biggest risk before renewal?",
+   "answer": "The biggest risk is that the expansion stalls and the account moves to Lumenly. The new VP of Marketing, Customer D, now owns the budget for the three brands, has called his view of us \"mixed,\" and has asked Nettle Foods to look at Lumenly before renewing [C2, E3]. He wants pricing by 15 November [E3].\n\nTwo issues feed this. SAML SSO is the main blocker: security won't admit the 60 new users without it, and Product only has it on the roadmap for Q1, with no date [S2]. Finance is also unhappy about the EUR 7,640 overage invoice. The half-credit offer depends on signing the expanded renewal by 15 December [E2, C2].\n\nThe engine's flag sees only growth: 89% utilisation and a 102% forecast. It doesn't show the competitive or SSO risk [DATA].",
+   "checks": {
+    "unknown_citations": [],
+    "uncited_sentences": [],
+    "unverified_numbers": [],
+    "label_mixups": []
+   },
+   "sources": [
+    {
+     "id": "DATA",
+     "title": "the engine's own data"
+    },
+    {
+     "id": "C1",
+     "title": "Call: the customer - growth planning",
+     "date": "2026-08-17",
+     "sha": "03f8fddeb19881e7"
+    },
+    {
+     "id": "C2",
+     "title": "Call: the customer - check-in",
+     "date": "2026-10-09",
+     "sha": "8e85046ede3ddf1f"
+    },
+    {
+     "id": "E2",
+     "title": "Email: Re: Overage invoice INV-30418",
+     "date": "2026-10-02",
+     "sha": "91c01db987b767e9"
+    },
+    {
+     "id": "E3",
+     "title": "Email: Pricing for three brands",
+     "date": "2026-10-12",
+     "sha": "a550e33d8fe951de"
+    },
+    {
+     "id": "S2",
+     "title": "Ticket NF-2288 (P2, open): SAML SSO needed before rollout to 60 more users",
+     "date": "2026-10-10",
+     "sha": "4233a5915f638603"
+    }
+   ]
+  },
+  {
+   "account_id": "acc_005",
+   "account_name": "Juniper Software",
+   "question": "What have they complained about most?",
+   "answer": "Not in the sources: there is no clear pattern of complaints. The tickets are mostly requests and small fixes, not grievances: bulk invites [S1], a report time zone [S3] and a billing address change [S4].\n\nThe closest thing to a recurring theme is cost. Customer A said vendors must justify their cost and anything not clearly essential is being cut [C1]. Customer A also asked for the smallest plan that keeps their dashboards [S2]. This matches the data's Shelfware flag, with utilisation at 22% and 194,100 EUR of ARR at risk [DATA].\n\nOne discrepancy: [S4] is marked open, but its latest comment says \"Updated\", so it may just need closing [S4].",
+   "checks": {
+    "unknown_citations": [],
+    "uncited_sentences": [],
+    "unverified_numbers": [],
+    "label_mixups": []
+   },
+   "sources": [
+    {
+     "id": "DATA",
+     "title": "the engine's own data"
+    },
+    {
+     "id": "C1",
+     "title": "Call: the customer - account review",
+     "date": "2026-06-29",
+     "sha": "2115d69267384b63"
+    },
+    {
+     "id": "S1",
+     "title": "Ticket JS-5002 (P4, solved): Invite users in bulk",
+     "date": "2026-07-11",
+     "sha": "70c8fd6faa6744ef"
+    },
+    {
+     "id": "S2",
+     "title": "Ticket JS-5003 (P2, solved): Cheapest plan that keeps our dashboards",
+     "date": "2026-07-18",
+     "sha": "2b9d21f74e1cd1cf"
+    },
+    {
+     "id": "S3",
+     "title": "Ticket JS-5004 (P4, solved): Time zone in scheduled reports",
+     "date": "2026-09-27",
+     "sha": "ce1ab55094d2dc30"
+    },
+    {
+     "id": "S4",
+     "title": "Ticket JS-5005 (P2, open): Change billing address",
+     "date": "2026-10-06",
+     "sha": "f90a3a1b6c66f241"
+    }
+   ]
+  },
+  {
+   "account_id": "acc_031",
+   "account_name": "Vantage Insurance",
+   "question": "Is there a growth opportunity?",
+   "answer": "Yes, there are two growth signals. First, the engine flags an experiments add-on hook: 1,530 cohorts in 90 days by 18 people (55% of all actions), with no add-on today. The estimated upside is 12,400 EUR at list price, and that is only an estimate [DATA]. Second, Customer B says volume will roughly double after two Q1 app launches and asks for a quote for a bigger contract [E6]. CS 1 replied that options for a bigger commitment would be prepared before renewal [E7]. The ticket confirms they have passed 95% of annual volume [S1]. Usage is also rising: utilisation went from 59% to 68%, and weekly active users from 12 to 18 [DATA]. Renewal is 2026-12-02 and the next QBR is 2026-12-15, after the renewal date [DATA]. Open risk: the double-charge ticket (VI-5013) is still unresolved [S2]. Not in the sources: whether the quote has been sent.",
+   "checks": {
+    "unknown_citations": [],
+    "uncited_sentences": [],
+    "unverified_numbers": [],
+    "label_mixups": []
+   },
+   "sources": [
+    {
+     "id": "DATA",
+     "title": "the engine's own data"
+    },
+    {
+     "id": "E5",
+     "title": "Email: Re: INV-37324",
+     "date": "2026-08-17",
+     "sha": "7db3326e798ca992"
+    },
+    {
+     "id": "E6",
+     "title": "Email: Event volume",
+     "date": "2026-09-04",
+     "sha": "89754e837f576d7d"
+    },
+    {
+     "id": "E7",
+     "title": "Email: Re: Event volume",
+     "date": "2026-09-07",
+     "sha": "a51f5e94e643a7d1"
+    },
+    {
+     "id": "S1",
+     "title": "Ticket VI-5012 (P2, open): Over our event limit",
+     "date": "2026-09-09",
+     "sha": "ef9bec07b24f76c5"
+    },
+    {
+     "id": "S2",
+     "title": "Ticket VI-5013 (P4, open): Charged twice for October",
+     "date": "2026-09-21",
+     "sha": "3529c0cdb1ea7ba6"
+    }
+   ]
+  }
+ ]
+}

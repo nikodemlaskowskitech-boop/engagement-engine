@@ -148,11 +148,14 @@
     const S = askShowcase(), host = $("ask-show");
     if (!S || !host) return;
     const a = S.answers[i], acc = byId[a.account_id];
-    const flags = acc ? acc.flags.filter((f) => ["churn", "expansion", "growth", "qbr"].includes(f.flag)).map((f) => `${f.flag} ${f.status}`) : [];
+    // "Expansion Act", "Churn Shelfware", "QBR coming up" (the status already names the QBR)
+    const flags = acc ? acc.flags.filter((f) => ["churn", "expansion", "growth", "qbr"].includes(f.flag))
+      .map((f) => f.flag === "qbr" ? f.status : f.flag[0].toUpperCase() + f.flag.slice(1) + " " + f.status) : [];
+    const own = (n) => esc(n) + (/s$/i.test(n) ? "'" : "'s");       // Nettle Foods', Juniper Software's
     const facts = acc ? [acc.tier, "ARR " + money(acc.arr), ...flags].join(" · ") : "";
     const docs = a.sources.filter((s) => s.id !== "DATA");
     host.innerHTML = `<h2>See it work: ${plural(S.answers.length, "saved answer")}</h2>` +
-      `<p class="finding small">Real answers from Ask AI, saved on ${fmtFull(S.saved)}. The same steps as a live question: the account's numbers and its own tickets, emails and call notes, people's names removed before the model reads them, every sentence with its source, then checked.</p>` +
+      `<p>Real answers from Ask AI, saved on ${fmtFull(S.saved)}. The same steps as a live question: the account's numbers and its own tickets, emails and call notes, people's names removed before the model reads them, every sentence with its source, then checked.</p>` +
       `<div class="chips" role="group" aria-label="Saved questions">` +
       S.answers.map((x, k) => `<button type="button" class="small ask-show-q" data-k="${k}" aria-pressed="${k === i}">${esc(x.account_name)}: ${esc(x.question)}</button>`).join("") + `</div>` +
       `<p class="ask-show-head"><b>${esc(a.account_name)}</b>${facts ? ` <span class="note">${esc(facts)}</span>` : ""}<br>“${esc(a.question)}”</p>` +
@@ -160,8 +163,8 @@
       `<p class="note"><b>Sources:</b> ` + a.sources.map((s) => `[${esc(s.id)}] ${esc(s.title)}${s.date ? ` (${fmtFull(s.date)})` : ""}`).join(" · ") + `</p>` +
       `<p class="note">Checked when saved: every sentence cites a source; every number traces back to one. Data as of ${fmtFull(S.as_of)}` +
       (S.as_of !== D.as_of ? `; the numbers beside it are today's (${fmtFull(D.as_of)}).` : ".") + `</p>` +
-      `<p class="note">` + (docs.length ? `<a href="search.html?q=${encodeURIComponent(a.account_name)}">Read ${esc(a.account_name)}'s documents in the search</a>` : "") +
-      (acc ? `${docs.length ? " · " : ""}<button type="button" class="linkish" id="ask-show-open">Open ${esc(a.account_name)}'s page</button>` : "") + `</p>`;
+      `<p class="note">` + (docs.length ? `<a href="search.html?q=${encodeURIComponent(a.account_name)}">Read ${own(a.account_name)} documents in the search</a>` : "") +
+      (acc ? `${docs.length ? " · " : ""}<button type="button" class="linkish" id="ask-show-open">Open ${own(a.account_name)} page</button>` : "") + `</p>`;
     host.querySelectorAll(".ask-show-q").forEach((b) => b.addEventListener("click", () => drawShowcase(+b.dataset.k)));
     if (acc) $("ask-show-open").addEventListener("click", () => openAccount(a.account_id));
   }

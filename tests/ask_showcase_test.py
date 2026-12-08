@@ -108,7 +108,10 @@ else:
     check(not problems, "still stands on today's redacted documents (else: python ask_showcase.py on the laptop)", problems)
     check(all(ask_showcase.clean(a["checks"]) for a in committed["answers"]), "every answer's checks were clean")
     text = " ".join(a["answer"] for a in committed["answers"])
-    check(not re.search(r"[\w.+-]+@[\w-]+\.\w+|\+?\d[\d ()-]{8,}\d", text), "no email address or phone number in the answers")
+    # the leak check's own detectors (a hand-made pattern took the dates 2026-12-02 for phones)
+    check(not handover.EMAIL_RE.findall(text) and not handover.phones(text), "no email address or phone number in the answers",
+          handover.EMAIL_RE.findall(text) + handover.phones(text))
+    check(handover.phones("call +44 20 7946 0958") and handover.EMAIL_RE.findall("a@b.com"), "...detectors that do find one")
     page = roles.ask_showcase()
     check(page and "sha" not in json.dumps(page) and "checks" not in json.dumps(page),
           "the page gets the answers without fingerprints or check details")
