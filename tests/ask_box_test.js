@@ -33,8 +33,9 @@ const check = (ok, name, detail = "") => { ok ? passed++ : failed++; console.log
     res.end(fs.readFileSync(file));
   }).listen(0);
   const site = `http://127.0.0.1:${server.address().port}/`;
-  const build = (env) => execFileSync("python3", ["-c", `import json, pathlib, roles
-from settings import OUTPUTS
+  const build = (env) => execFileSync("python3", ["-c", `import json, os, pathlib, roles
+from settings import OUTPUTS, SETTINGS
+if os.environ.get("TEST_SHOWCASE"): SETTINGS["ask"]["showcase_file"] = os.environ["TEST_SHOWCASE"]
 roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")), out=pathlib.Path(${JSON.stringify(dir)}), sandbox=True)`],
     { cwd: ROOT, env: { ...process.env, ...env }, encoding: "utf8" });
   const meta = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8").match(/<script id="page-meta" type="application\/json">([\s\S]*?)<\/script>/)[1]);
@@ -167,6 +168,58 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     await c.route(LOGIN + "/oauth2/authorize**", (r) => { const u = new URL(r.request().url());
       r.fulfill({ status: 302, headers: { Location: `${u.searchParams.get("redirect_uri")}?code=c&state=someone-elses` } }); });
   }, /different tab or window/, "back with a state this tab didn't make: says to sign in again here");
+
+  console.log("\nThe showcase: saved answers for anyone signed out (8 Dec 2026)");
+  {
+    const views = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "views_data.json"), "utf8"));
+    const shown = views.accounts.slice(0, 2);
+    const fixture = path.join(dir, "showcase.json");
+    fs.writeFileSync(fixture, JSON.stringify({ saved: "2026-12-08", as_of: "2026-09-30", model: "stand-in", answers: [
+      { account_id: shown[0].account_id, account_name: shown[0].account_name, question: "What is the biggest risk before renewal?",
+        answer: "A budget cut <img src=x onerror=window.pwned=1> [E1].", checks: {},
+        sources: [{ id: "DATA", title: "the engine's own data" }, { id: "E1", title: "Email: Spend review", date: "2026-09-12", sha: "0123456789abcdef" }] },
+      { account_id: shown[1].account_id, account_name: shown[1].account_name, question: "Is there a growth opportunity?",
+        answer: "Not in the sources: nothing about growth [DATA].", checks: {}, sources: [{ id: "DATA", title: "the engine's own data" }] }] }));
+    build({ ASK_URL: API + "/ask", ASK_CLIENT_ID: CLIENT, ASK_LOGIN_URL: LOGIN, ASK_REDIRECT: site, TEST_SHOWCASE: fixture });
+    check(!JSON.stringify(meta("leader.html").ask_showcase).includes("0123456789abcdef"), "the page gets no fingerprint");
+    const c = await b.newContext(), q = await c.newPage(), errs = [];
+    q.on("pageerror", (e) => errs.push(e.message));
+    await q.goto(site + "leader.html#ask"); await q.waitForTimeout(500);
+    const txt = await q.textContent("#ask-panel");
+    check(await q.isVisible("#ask-show") && txt.includes("See it work: 2 saved answers") && txt.includes("saved on 8 Dec 2026"),
+          "signed out, the Ask tab opens on the saved answers, labelled as saved, with the date", txt.slice(0, 200));
+    const order = await q.evaluate(() => [...document.querySelectorAll("#ask-panel > section, #ask-panel > h2")].map((e) => e.id || e.textContent));
+    check(order[0] === "ask-show" && order[1] === "Ask your own (invite only)", "the answers first, then how to ask your own", order.join(" | "));
+    check(await q.isVisible("#ask-signin"), "...and Sign in to ask is still there");
+    check(txt.includes(shown[0].account_name) && txt.includes("ARR ") && txt.includes(shown[0].tier), "the account's numbers beside the answer, from the page");
+    check(txt.includes("[E1] Email: Spend review") && txt.includes("every sentence cites a source"), "its sources and the checks", txt.slice(200));
+    check(/Data as of 30 Sept? 2026/.test(txt) && txt.includes("the numbers beside it are today's"), "saved on older data: said so", txt.slice(txt.indexOf("Checked"), txt.indexOf("Checked") + 200));
+    check(await q.evaluate(() => !window.pwned && !document.querySelector("#ask-show img")) && txt.includes("<img src=x"),
+          "the answer is text, never HTML");
+    const link = await q.getAttribute("#ask-show a[href^='search.html']", "href");
+    check(link === "search.html?q=" + encodeURIComponent(shown[0].account_name), "a link to its documents in the search", link);
+    await q.click(".ask-show-q >> nth=1"); await q.waitForTimeout(150);
+    const t2 = await q.textContent("#ask-show");
+    check(t2.includes("nothing about growth") && !t2.includes("Read " + shown[1].account_name), "the second question; no search link when it cites no document");
+    check(await q.getAttribute(".ask-show-q >> nth=1", "aria-pressed") === "true", "the question shown is marked");
+    await q.click("#ask-show-open"); await q.waitForTimeout(200);
+    check(await q.isVisible("#view-timeline") && await q.inputValue("#tl-account") === shown[1].account_id, "Open its page: the account's timeline");
+    await q.goto(site + "leader.html"); await q.waitForTimeout(400);
+    await q.click("#tour-start"); await q.waitForTimeout(150);
+    let steps = [];
+    for (let i = 0; i < 12; i++) {
+      steps.push(await q.textContent("#tour h3"));
+      if (!(await q.$('[data-tour="next"]'))) break;
+      await q.click('[data-tour="next"]'); await q.waitForTimeout(150);
+      if ((await q.textContent("#tour h3")) === "Ask AI about an account") {
+        check(await q.isVisible("#ask-show") && await q.evaluate(() => document.getElementById("ask-show").classList.contains("tour-focus")),
+              "the tour's Ask AI step shows the saved answers");
+      }
+    }
+    check(steps.includes("Ask AI about an account") || (await q.textContent("#tour h3")) === "Ask AI about an account", "the leader's tour has an Ask AI step", steps.join(" | "));
+    check(!errs.length, "no script error with the showcase", errs.join(" | "));
+    await c.close();
+  }
 
   console.log("\nA link someone else made");
   const ctx2 = await b.newContext(), p2 = await ctx2.newPage();

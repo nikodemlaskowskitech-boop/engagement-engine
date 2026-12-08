@@ -103,12 +103,14 @@
     const err = askGet("error");
     let x = err ? `<p class="ask-error" role="alert"><b>The sign-in didn't finish.</b> ${esc(err)}</p>` : "";
     if (!askToken()) {
-      x += `<h2>Invite only</h2>` +
+      const SHOW = askShowcase();
+      x += (SHOW ? `<h2>Ask your own (invite only)</h2>` : `<h2>Invite only</h2>`) +
         `<p>For invited reviewers and the CS team: the admin makes each login, and a login sees one person's page. ${ASK.daily} questions a day each. Nothing you type is kept.</p>` +
         `<p><button class="small primary" id="ask-signin">Sign in to ask</button></p>` +
         `<p class="note">Your invitation email has your username and a temporary password; the first sign-in asks you to choose your own.</p>`;
-      host.innerHTML = x;
+      host.innerHTML = (SHOW ? `<section id="ask-show" class="ask-show"></section>` : "") + x;
       $("ask-signin").addEventListener("click", () => askSignIn(askGet("acct") || ""));
+      if (SHOW) drawShowcase(0);
       return;
     }
     // accounts with tickets, emails or calls first (an answer from facts alone is thin), each group by name
@@ -133,6 +135,35 @@
     $("ask-go").addEventListener("click", () => askNow(pick.value));
     $("ask-q").addEventListener("keydown", (e) => { if (e.key === "Enter") askNow(pick.value); });
     $("ask-out").addEventListener("click", askSignOut);
+  }
+  // The showcase (8 Dec 2026, Nikodem: "a feature presentation" for every visitor): three real
+  // answers saved by ask_showcase.py, through the same steps as a live question, shown to anyone
+  // signed out. Labelled as saved, with the date; the account's numbers beside each are the page's
+  // own, today's. Text only through esc(): an answer is the model's words.
+  function askShowcase() {
+    const S = PAGE && PAGE.ask_showcase;
+    return S && (S.answers || []).length ? S : null;
+  }
+  function drawShowcase(i) {
+    const S = askShowcase(), host = $("ask-show");
+    if (!S || !host) return;
+    const a = S.answers[i], acc = byId[a.account_id];
+    const flags = acc ? acc.flags.filter((f) => ["churn", "expansion", "growth", "qbr"].includes(f.flag)).map((f) => `${f.flag} ${f.status}`) : [];
+    const facts = acc ? [acc.tier, "ARR " + money(acc.arr), ...flags].join(" · ") : "";
+    const docs = a.sources.filter((s) => s.id !== "DATA");
+    host.innerHTML = `<h2>See it work: ${plural(S.answers.length, "saved answer")}</h2>` +
+      `<p class="finding small">Real answers from Ask AI, saved on ${fmtFull(S.saved)}. The same steps as a live question: the account's numbers and its own tickets, emails and call notes, people's names removed before the model reads them, every sentence with its source, then checked.</p>` +
+      `<div class="chips" role="group" aria-label="Saved questions">` +
+      S.answers.map((x, k) => `<button type="button" class="small ask-show-q" data-k="${k}" aria-pressed="${k === i}">${esc(x.account_name)}: ${esc(x.question)}</button>`).join("") + `</div>` +
+      `<p class="ask-show-head"><b>${esc(a.account_name)}</b>${facts ? ` <span class="note">${esc(facts)}</span>` : ""}<br>“${esc(a.question)}”</p>` +
+      `<div class="ask-answer"><p>${esc(a.answer).replace(/\n+/g, "</p><p>")}</p></div>` +
+      `<p class="note"><b>Sources:</b> ` + a.sources.map((s) => `[${esc(s.id)}] ${esc(s.title)}${s.date ? ` (${fmtFull(s.date)})` : ""}`).join(" · ") + `</p>` +
+      `<p class="note">Checked when saved: every sentence cites a source; every number traces back to one. Data as of ${fmtFull(S.as_of)}` +
+      (S.as_of !== D.as_of ? `; the numbers beside it are today's (${fmtFull(D.as_of)}).` : ".") + `</p>` +
+      `<p class="note">` + (docs.length ? `<a href="search.html?q=${encodeURIComponent(a.account_name)}">Read ${esc(a.account_name)}'s documents in the search</a>` : "") +
+      (acc ? `${docs.length ? " · " : ""}<button type="button" class="linkish" id="ask-show-open">Open ${esc(a.account_name)}'s page</button>` : "") + `</p>`;
+    host.querySelectorAll(".ask-show-q").forEach((b) => b.addEventListener("click", () => drawShowcase(+b.dataset.k)));
+    if (acc) $("ask-show-open").addEventListener("click", () => openAccount(a.account_id));
   }
   // on an account's timeline: one line, and the way to the Ask tab on that account
   function drawAsk(id) {

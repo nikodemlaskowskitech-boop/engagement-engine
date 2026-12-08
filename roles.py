@@ -302,6 +302,19 @@ def ask_web():
     return {**found, "max_chars": int(conf["question_chars"]), "daily": int(conf["daily_questions_per_person"])}
 
 
+def ask_showcase():
+    """The saved answers ask_showcase.py wrote, as the page shows them (no fingerprints), or None."""
+    path = Path(__file__).resolve().parent / SETTINGS["ask"]["showcase_file"]
+    if not path.exists():
+        return None
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return {"saved": saved["saved"], "as_of": saved["as_of"],
+            "answers": [{"account_id": a["account_id"], "account_name": a["account_name"], "question": a["question"],
+                         "answer": a["answer"],
+                         "sources": [{k: s[k] for k in ("id", "title", "date") if k in s} for s in a["sources"]]}
+                        for a in saved["answers"]]}
+
+
 def build(export, template=None, out=PAGES, sandbox=False):
     """Write one page per person, leader.html and index.html (the landing page).
     sandbox=True: the public demo site's pages (forms save in the visitor's browser only)."""
@@ -331,6 +344,7 @@ def build(export, template=None, out=PAGES, sandbox=False):
             # its own tab, second in the bar (4 Dec 2026, Nikodem: "front and center", not at the
             # foot of an account's timeline); the page still opens on the role's first tab
             meta["tabs"] = meta["tabs"][:1] + ["ask"] + meta["tabs"][1:]
+            meta["ask_showcase"] = ask_showcase()   # three saved answers for anyone signed out (8 Dec 2026)
         if sandbox and SETTINGS.get("demo", {}).get("author"):      # the public site's who-and-why strip and tour
             # the CSM door: [demo] csm, else the first CSM (a company's own team has no Tom)
             csm = SETTINGS["demo"].get("csm") if SETTINGS["demo"].get("csm") in everyone else \

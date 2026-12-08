@@ -767,6 +767,31 @@ Read a file's entry before changing that file, and update the entry in the same 
   folder, no raw document. tests/ask_lambda_test.py: 19 checks with a bucket in memory.
   30 Nov 2026: a login on the admin's blocked list ([ask] blocked_key) is refused first, before
   the token runs out (2 more checks).
+- `ask_showcase.py` (8 Dec 2026, Nikodem: "a feature presentation" of Ask AI for every visitor,
+  not only the invited): three real answers saved for the Ask tab, [ask] showcase (Nettle Foods,
+  the biggest risk before renewal; Juniper Software, what they complained about most; Vantage
+  Insurance, a growth opportunity: questions about documents, so each answer has something to
+  cite), in [ask] showcase_file = cockpit/ask_showcase.json, committed. Run on the laptop (the
+  key is in .env) through ask.ask_redacted(), the Ask function's own steps from the redacted file;
+  an answer is saved only with clean checks (asked again once, else nothing is written and the old
+  file stays). Each cited document is fingerprinted (sha256 of its redacted title and text);
+  `--check` and tests/ask_showcase_test.py say what's stale (a document changed or gone, other
+  questions than [ask] showcase): FAIL, run it again. roles.ask_showcase() gives the page the
+  answers without fingerprints or check details, on the public site's pages with the Ask tab only.
+  On the page (ask_box.js drawShowcase): signed out, the Ask tab opens on "See it work: 3 saved
+  answers", labelled as saved with the date, one question at a time, the account's numbers beside
+  it from the page itself (tier, ARR, open flags: today's, and said so when the answer was saved on
+  older data), its sources, the checks, a link to its documents in the search and one to the
+  account's page; then "Ask your own (invite only)" with the sign-in. Text only (esc). The tours
+  (leader and CSM) gain a step, "Ask AI about an account", on the saved answers. Cost: three
+  questions, about 6 cents, each time it is run. tests/ask_showcase_test.py (stand-in model),
+  tests/ask_box_test.js (+14 checks).
+- `ask.py`, a question that matches no word (8 Dec 2026, found building the showcase): "What have
+  they complained about most?" and "Is there a growth opportunity?" (two of the Ask tab's three
+  idea buttons) share no word with most accounts' documents, so the search picked none and the
+  model answered from the numbers alone. ask.pick(): the search's matches, or, with none, the
+  account's newest [ask] top_k documents, and the model is told why (ask.NEWEST). Both ways, the
+  laptop's and AWS's. tests/ask_test.py +3 checks.
 - `ask.py` the AWS way (26 Nov 2026, the Ask box, step 1 of 4): ask_redacted() takes the engine's
   export and the redacted documents (the public search's file) instead of raw documents, so the
   same steps run in AWS without the function ever holding a customer's name (PRIVACY.md §8). The

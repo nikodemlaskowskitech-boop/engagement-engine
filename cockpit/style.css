@@ -153,6 +153,9 @@ dl.facts dd { margin: 0; }
 #ask-panel .chips button { font-size: 0.85rem; }
 .ask-error { border-left: 3px solid var(--critical); background: var(--critical-bg); padding: 6px 10px; margin: 8px 0; }
 #tl-ask #ask-q { flex: 1; min-width: 0; font: 400 0.95rem var(--font-body); padding: 6px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.ask-show { border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 14px; }
+.ask-show .chips button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.ask-show-head { margin: 12px 0 4px; }
 .ask-answer { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; margin: 6px 0; }
 .chip { display: inline-block; font: 600 0.7rem var(--font-body); border-radius: 4px; padding: 1px 6px; background: var(--line); color: var(--ink-2); }
 .chip.late { background: color-mix(in srgb, var(--critical) 20%, transparent); color: var(--critical); }
