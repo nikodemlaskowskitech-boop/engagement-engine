@@ -786,6 +786,11 @@ Read a file's entry before changing that file, and update the entry in the same 
   (leader and CSM) gain a step, "Ask AI about an account", on the saved answers. Cost: three
   questions, about 6 cents, each time it is run. tests/ask_showcase_test.py (stand-in model),
   tests/ask_box_test.js (+14 checks).
+- `handover.engine_facts()`, upside named as upside (8 Dec 2026, the showcase's first real run):
+  a growth hook's value went to the model as "Engine's estimate of the ARR at risk"; only expansion
+  was called growth upside. The model corrected it in the saved Vantage Insurance answer ("treat it
+  as upside, not risk"). Growth and expansion are both "growth upside" now; handover briefs and Ask
+  read the same line. tests/handover_test.py section 3 (it failed on the old line).
 - `ask.py`, a question that matches no word (8 Dec 2026, found building the showcase): "What have
   they complained about most?" and "Is there a growth opportunity?" (two of the Ask tab's three
   idea buttons) share no word with most accounts' documents, so the search picked none and the
