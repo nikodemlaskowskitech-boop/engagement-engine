@@ -180,6 +180,9 @@
           const b = document.querySelector("#tk-list [data-slack]");
           if (b && b.getAttribute("aria-expanded") !== "true") b.click();
         }
+        // a step's panel may sit in a folded section of the leader's first screen (11 Dec 2026): open it
+        const fold = s.el && $(s.el) && $(s.el).closest("details.fold");
+        if (fold && !fold.open) fold.open = true;
         const slackCard = s.slack && document.querySelector("#tk-list .slack-prev");
         const el = slackCard || ((s.el && $(s.el) && !$(s.el).hidden) ? $(s.el) : $("view-" + s.v));
         if (el !== $("view-" + s.v)) el.classList.add("tour-focus");

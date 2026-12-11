@@ -69,7 +69,56 @@
   const pts = (x) => (x >= 0 ? "+" : "−") + Math.abs(100 * x).toFixed(1) + " pts";
   const accOfAny = (id) => byId[id] || offBook[id] || null;
   const inSegAny = (id) => byId[id] ? inSeg(byId[id]) : (!seg.acc && !!offBook[id] && inSegBase(offBook[id]));
+  // The first screen (11 Dec 2026): each panel leaves its headline numbers here as it draws, and
+  // drawHead() tells them as a story, six numbers and one finding per question. Nothing is worked
+  // out twice: the folded panels below stay the evidence, one click down.
+  const HEAD = {};
+  function drawHead() {
+    const box = $("ld-head"); if (!box) return;
+    const c = HEAD.case, l = HEAD.lead, g = HEAD.growth || {};
+    // leader only: a manager's page has no retention data and opens on the detail (11 Dec 2026, Nikodem:
+    // "managers want to zero in on these separately")
+    // the leader's page (or the laptop cockpit, the whole book); a manager's page has retention data
+    // too (by team, 22 Nov 2026), so the role decides, not the data
+    const leader = !!(RET && c) && (!PAGE || !PAGE.role || PAGE.role === "leader");
+    box.hidden = !leader; $("ld-intro").hidden = leader;
+    for (const d of document.querySelectorAll("#view-lead details.fold")) if (!d.dataset.touched) d.open = !leader;
+    if (!leader || !l) return;
+    const who = segOn() ? segName() + ": " : "";
+    const upDown = (now, before) => before == null ? "" : now >= before ? "up" : "down";
+    const both = c.prior && !segOn() && upDown(c.grr, c.prior.grr) === upDown(c.nrr, c.prior.nrr) ? `, both ${upDown(c.grr, c.prior.grr)} on last year` : "";
+    const conc = l.churnN > 10 && l.top10 ? `, ${Math.round(100 * l.top10 / l.atRisk)}% of it in ten accounts` : "";
+    $("ld-story").textContent = c.start
+      ? `${who}We kept ${pct1(c.grr)} of the revenue we started the year with, and with expansion we ended at ${pct1(c.nrr)}${both}. ` +
+        (l.atRisk ? `${money(l.atRisk)} is at risk now${conc}` + (l.act ? `; ${l.act - l.actPlanned ? `${l.act - l.actPlanned} of the ${l.act} customers who need a call now have nothing planned` : `all ${l.act} customers who need a call now have a next step`}.` : ".") : "Nothing is at risk right now.")
+      : `${segName()}: no customers here on the first day of the year.`;
+    const prior = (k) => c.prior && !segOn() ? `${upDown(c[k], c.prior[k])} from ${pct1(c.prior[k])}` : "this year";
+    $("ld-head-tiles").innerHTML =
+      tile("Revenue we manage", money(c.book), plural(c.customers, "customer"), false) +
+      tile("Kept (GRR)", pct1(c.grr), prior("grr"), false) +
+      tile("Kept and grown (NRR)", pct1(c.nrr), prior("nrr"), false) +
+      tile("Growth this year", money(c.up), `expansion, ${c.start ? (100 * c.up / c.start).toFixed(1) : "0"}% of day one`, false) +
+      tile("Revenue at risk", money(l.atRisk), `${plural(l.churnN, "account")} · ${l.act} need a call now`, l.act > 0) +
+      // honest until owners forecast every renewal (the forecast spec, steps 2-3): coverage, not a fake total
+      tile("Renewals, next 6 months", money(c.aheadArr), `${plural(c.aheadN, "renewal")} · ${c.ownerCalls} with an owner's forecast`, false);
+    $("ld-q1-finding").textContent = c.start
+      ? `Churn took ${money(c.churned)} and downsell ${money(c.down)}; expansion added ${money(c.up)}. ${c.teams || ""}`.trim()
+      : "No customers here on the first day of the year.";
+    $("ld-q2-finding").textContent = `${money(l.atRisk)} at risk across ${plural(l.churnN, "account")}${conc}.` +
+      (g.n ? ` ${money(g.inPlay)} of growth in play across ${plural(g.n, "account")}; ${g.done} of ${g.n} already raised with the customer.` : "") +
+      ` The engine expects ${money(c.fData)} of the ${money(c.aheadArr)} renewing in the next six months to be at risk.`;
+    $("ld-q3-finding").textContent = (c.kIn != null && c.kLate != null && !c.fewCalls
+      ? `Customers reached in time (${REACH_TEXT}) kept ${pct1(c.kIn)} of their revenue at renewal, against ${pct1(c.kLate)} for the rest. ` : "") +
+      (l.act ? `Today ${l.act - l.actPlanned} of the ${l.act} customers who need a call now have nothing planned.` : "No customer needs a call right now.");
+    $("ld-q4-finding").textContent = ($("sg-cohort") || {}).textContent || "";
+  }
+  // a folded section remembers that the reader opened or closed it (a redraw never undoes it)
+  document.querySelectorAll("#view-lead details.fold").forEach((d) => d.querySelector("summary").addEventListener("click", () => { d.dataset.touched = "1"; }));
   function caseList(title, items, cols, noun = "account") {
+    // the list opens where the click was: in the section the reader is in, never in a closed one
+    const at = (document.activeElement && document.activeElement.closest && document.activeElement.closest("details.fold")) || null;
+    if (at) at.append($("cs-list-panel"));
+    const fold = $("cs-list-panel").closest("details.fold"); if (fold) fold.open = true;   // opened by a script: show it
     $("cs-list-panel").hidden = false;
     accountList($("cs-list"), $("cs-list-title"), title, items, cols, false, noun);
     $("cs-list-panel").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -154,8 +203,8 @@
       : `The whole book's cohort, whatever the filters, so teams compare. A team is its accounts' manager today: an account that moved teams counts where it is now. Fewer than ${MIN_COMPARE} customers: too few to tell. Click a team to zoom the whole page to it, and again on a person.`;
   }
   function drawCase() {
-    if ($("ld-perf")) $("ld-perf").hidden = $("cs-method-panel").hidden = !RET;   // leader only: managers' pages carry no retention data
-    if (!$("ld-perf") || !RET) return;
+    if ($("ld-perf")) $("ld-perf").hidden = $("cs-method-panel").hidden = $("ld-perf-fc").hidden = $("ld-perf-call").hidden = !RET;   // leader only: managers' pages carry no retention data
+    if (!$("ld-perf") || !RET) { HEAD.case = null; drawHead(); return; }
     const y = RET.year || {}, prior = RET.prior, fc = RET.forecast || {}, segd = segOn();
     // this year, for the segment: the cohort's accounts that are in it
     const cohort = (RET.cohort || []).filter((r) => inSegAny(r[0]));
@@ -226,7 +275,7 @@
     const FC_COLS = [
       { label: "Account", get: (r) => `${nameOf(r.account_id)}<small><br>renews ${fmt(r.d)}</small>` },
       { label: "ARR", r: true, get: (r) => money(r.arr) },
-      { label: "Data's rule", r: true, get: (r) => r.dl ? money(r.dl) : "–" },
+      { label: "Engine's estimate", r: true, get: (r) => r.dl ? money(r.dl) : "–" },
       { label: "Owner", r: true, get: (r) => r.ol !== r.dl ? money(r.ol) : "–" },
       { label: "What happened", r: true, get: (r) => r.al == null ? "–" : r.al ? `−${money(r.al)}` : r.ag ? `+${money(r.ag)}` : "kept" },
     ];
@@ -234,18 +283,19 @@
     const fmax = Math.max(1, fData, fOwner, fActual) * 1.08;
     hbars($("cs-fc"), [
       { label: "Up for renewal", noBar: true, from: 0, to: 0, color: BASE, value: `${money(sum(ahead, (r) => r[1]))} <small>${plural(ahead.length, "renewal")}</small>` },
-      { label: "Data's rule", from: 0, to: fData, color: "var(--viz-renewal)", value: `${money(fData)} <small>${(fData / Math.max(1, point)).toFixed(1)} pts</small>`,
-        onClick: () => caseList("Renewals at risk by the data's rule", ahead.filter((r) => r[3] > 0).map(asRow).sort((a, b) => b.dl - a.dl), FC_COLS) },
-      { label: `Owners (${ownerCalls})`, from: 0, to: fOwner, color: "var(--accent)", value: `${money(fOwner)} <small>${(fOwner / Math.max(1, point)).toFixed(1)} pts</small>`,
+      { label: "Engine's estimate", from: 0, to: fData, color: "var(--viz-renewal)", value: `${money(fData)} <small>${(fData / Math.max(1, point)).toFixed(1)} pts</small>`,
+        onClick: () => caseList("Renewals at risk by the engine's estimate", ahead.filter((r) => r[3] > 0).map(asRow).sort((a, b) => b.dl - a.dl), FC_COLS) },
+      // "Owners (1)" read like a test left in production (11 Dec 2026): it is the forecast's coverage
+      { label: `Owners' forecasts (${ownerCalls} of ${ahead.length})`, from: 0, to: fOwner, color: "var(--accent)", value: `${money(fOwner)} <small>${(fOwner / Math.max(1, point)).toFixed(1)} pts</small>`,
         onClick: () => caseList("At risk with the owners' forecasts", ahead.filter((r) => r[4] > 0).map(asRow).sort((a, b) => b.ol - a.ol), FC_COLS) },
       { sep: true },
       { label: "What happened", from: 0, to: fActual, color: "var(--ink-2)", value: `${money(fActual)} <small>${(fActual / Math.max(1, point)).toFixed(1)} pts</small>`,
         onClick: () => caseList("What happened at these renewals", withOutcome.filter((r) => r[6] > 0 || r[7] > 0).map(asRow).sort((a, b) => (b.al || 0) - (a.al || 0)), FC_COLS) },
     ], fmax);
     $("cs-fc-finding").textContent = ahead.length
-      ? `${money(fData)} of renewals at risk by the data's rule; in the demo's known outcomes for these renewals, ${money(fActual)} was really lost.`
+      ? `The engine expects ${money(fData)} of these renewals to be at risk; in the demo's known outcomes, ${money(fActual)} was really lost.`
       : "No renewals in the next two quarters in this segment.";
-    $("cs-fc-note").textContent = `The data's rule counts the whole ARR at Act and the unused part at Watch and Shelfware. Owners' forecasts replace it where they set one (${ownerCalls} so far). "What happened" is the demo's own future (renewal outcomes generated with the data): it shows how predictable the number is, the point of a forecast. Upside at these renewals: ${money(fUp)}.`;
+    $("cs-fc-note").textContent = `The engine's estimate treats a customer who needs a call now (Act) as fully at risk, and one whose usage is weak (Watch, Shelfware) as at risk for the part they don't use. An owner's forecast replaces it where one is set (${ownerCalls} of ${plural(ahead.length, "renewal")} so far: a real forecast needs one for every renewal). "What happened" is the demo's own future, generated with the data: it shows how a forecast would be checked, not that it is right. Upside at these renewals: ${money(fUp)}.`;
 
     // 3. what calling in time is worth: like for like, then on today's book
     const calls = (RET.call_accounts || []).filter((r) => inSegAny(r[0]));
@@ -278,6 +328,9 @@
     wl.hidden = !waiting.length; wl.textContent = `List the ${plural(waiting.length, "account")} not called yet`;
     wl.onclick = () => caseList("At Act, no call yet", waiting.map((id) => byId[id]).filter(Boolean).sort((a, b) => b.arr - a.arr),
       [{ label: "Account", get: (a) => esc(a.account_name) }, { label: "Owner", get: (a) => esc(a.owner || "") }, { label: "ARR", r: true, get: (a) => money(a.arr) }]);
+    HEAD.case = { grr, nrr, prior, start, churned, down, up, book, customers: D.accounts.filter(inSeg).length,
+      aheadArr: sum(ahead, (r) => r[1]), aheadN: ahead.length, fData, ownerCalls, kIn, kLate, fewCalls: fewV,
+      teams: $("cs-teams-finding").textContent };
 
     $("cs-method").innerHTML = [
       "<b>GRR</b>: the ARR the customers of day one pay a year later, each capped at what they paid on day one, over what they paid on day one. Churn and downsell come off; expansion doesn't count. Never above 100%.",
@@ -287,6 +340,7 @@
       "<b>ARR per CS person</b> (coverage): the ARR the CSMs and pool members own, over how many of them own it. It varies a lot by company, segment and level, so set your own cost per person (settings.toml [money] cs_cost_per_head) to read a GRR point in headcount.",
       "<b>All licence revenue</b>: committed volume and paid add-ons. Services would be reported apart, as licence is what retention protects.",
     ].map((t) => `<li>${t}</li>`).join("");
+    drawHead();
   }
   // Exposure, step 2 of the leadership assessment (21 Nov 2026): the risk's concentration, and the
   // accounts whose churn status moved over the last 13 weeks, worse and better side by side (good
@@ -302,6 +356,7 @@
     };
     // concentration
     const top = churn.slice(0, 10), topV = top.reduce((t, a) => t + (valueOf(a.flags.find((f) => f.flag === "churn")) || 0), 0);
+    if (HEAD.lead) HEAD.lead.top10 = topV;
     const b = $("ld-conc-list");
     if (!churn.length) { $("ld-conc-finding").textContent = "No Enterprise or Scale account at churn risk."; b.hidden = true; }
     else {
@@ -334,7 +389,7 @@
     host.innerHTML = col("Got worse", worse, "worse") + col("Got better", better, "better");
     host.querySelectorAll("[data-move]").forEach((x) => x.addEventListener("click", () =>
       showList(x.dataset.move === "worse" ? `Got worse since ${fmt(baseDay)}` : `Got better since ${fmt(baseDay)}`, x.dataset.move === "worse" ? worse : better)));
-    $("ld-move-note").textContent = `Churn status ${MOVE_WEEKS} weeks ago against today, from the weekly replay of the flags: Act above Watch and Shelfware above no flag. Enterprise and Scale only; accounts not yet live ${MOVE_WEEKS} weeks ago are new, not "worse", and are left out. Better is not saved: the renewal decides.`;
+    $("ld-move-note").textContent = `Churn status ${MOVE_WEEKS} weeks ago against today, from the weekly history: Act above Watch and Shelfware above no flag. Enterprise and Scale only; accounts not yet live ${MOVE_WEEKS} weeks ago are new, not "worse", and are left out. Better is not saved: the renewal decides.`;
   }
   // The leader's one line on the managers' queues (step 3): only what is past its line (Act
   // accounts past their reach deadline, tasks waiting STALE+ days, Enterprise accounts with no
@@ -344,7 +399,7 @@
     const host = $("ld-glossary-list"); if (!host) return;
     const G = [
       ["ARR at risk", "Today's churn flags, by value: an account at Act counts its whole ARR, Watch and Shelfware the unused part. Enterprise and Scale unless \"whole book\" is said."],
-      ["Renewals at risk, next two quarters", "Renewals due in the next 180 days, valued by the data's rule (or the owner's forecast where one is set). A different measure from ARR at risk: it depends on the renewal date."],
+      ["Renewals at risk, next two quarters", "Renewals due in the next 180 days, valued by the engine's estimate (or the owner's forecast where one is set). A different measure from ARR at risk: it depends on the renewal date."],
       ["At Act", "An account whose churn or expansion flag is at Act, Enterprise and Scale. A churn-only view says \"churn Act\"."],
       ["Reached / late", `Reached: a meeting with the customer since the signal (or up to ${D.settings.early_days ?? 14} days before it). Late: past the tier's days without one (${REACH_TEXT}). The same clock applies to a task.`],
       ["Enterprise and Scale ARR / whole book / starting ARR", "Accounts with a named CSM or pool / every live account, Self-service included / the customers on the first day of the year, the base of GRR and NRR."],
@@ -480,6 +535,7 @@
     const flagsIn = (a) => GKINDS.slice(0, 3).map((g) => g.of(a)).filter(Boolean);
     const doneAcc = inPlay.filter((a) => flagsIn(a).some((f) => isAddressed(a, f)));
     const up = rows[0].v, addon = rows[1].v;
+    HEAD.growth = { inPlay: (up || 0) + (addon || 0), n: inPlay.length, done: doneAcc.length };
     const pct = (n, d) => d ? `${n} of ${d} (${Math.round(100 * n / d)}%)` : "0";
     $("ld-growth-finding").textContent = inPlay.length
       ? `${segOn() ? segName() + ": " : ""}${money(up + addon)} in play across ${plural(inPlay.length, "account")} (${money(up)} volume upside, ${money(addon)} in add-ons at list price); ${pct(doneAcc.length, inPlay.length)} addressed.`
@@ -651,6 +707,7 @@
       tile("Upside", money(upside), `${growth.length} accounts with an expansion flag` + (hooksOpen.length ? ` · ${plural(hooksOpen.length, "growth hook")} open` : ""), false) +
       tile("Forecast ≠ data", gaps.length, "owner's forecast a quarter of the ARR from the data", gaps.length > 0) + `</div>`;
     $("ld-trail-panel").hidden = true;
+    HEAD.lead = { atRisk, churnN: churn.length, act: act.length, actPlanned };
     drawExposure(churn, atRisk, accs.filter(person));
     $("ld-tiles").querySelectorAll(".wp").forEach((b) => b.addEventListener("click", () => {
       const st = leadStages.find((x) => x.key === b.dataset.stage);
@@ -675,6 +732,7 @@
       { label: "Forecast", get: fcCell },
     ], "No account at churn risk in this segment.");
     drawLeadGrowth(accs, person, acct, planCell);
+    drawHead();
     // team: meetings in 30 days and share of the book met, against the median of the same kind
     const people = D.team.filter((t) => (!seg.manager || t.manager === seg.manager) && (!seg.team || t.region === seg.team) && (!seg.owner || t.owner_id === seg.owner));
     const stat = (t) => { const book = accountsOf(t.owner_id);

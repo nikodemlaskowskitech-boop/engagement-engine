@@ -18,9 +18,17 @@ had."
 
 ## 2. The leader's view (60 s)
 
-[Leadership tab, top: Performance]
+[Leadership tab, top: the two-sentence story and six numbers]
 
-"The page opens the way a CFO asks: are we keeping the revenue we have? GRR
+"The page opens with the answer, not the evidence: we kept 88.6% of the revenue
+we started the year with and grew it to 103.5%, both up on last year; €1.5M is
+at risk now, three-quarters of it in ten accounts. Six numbers: what we manage,
+what we kept, what we grew, what's at risk, what renews next. Every section
+below is one question with one finding; the evidence opens underneath."
+
+[Open 1 · Are we keeping and growing revenue?]
+
+"Are we keeping the revenue we have? GRR
 88.6%, up from 87% the year before; NRR 103%. One point of GRR is worth €147k
 here, so that's the yardstick for any budget request. Renewals at risk in the next two
 quarters: €1M, about 7 points. Accounts we reached in time (7 days for
@@ -33,7 +41,7 @@ and never claims we saved anything; a CFO trusts that more."
 "Is it the same everywhere? James's team kept 88.8%, Sophie's 90.6%: close.
 One click on a team and every number on the page is that team's."
 
-[Scroll: Exposure and the team]
+[Open 2 · Where could we lose or win revenue next?]
 
 "Then what's at stake now. €1.5M of the €12.3M Enterprise and Scale ARR is at
 risk (€325k of it has no owner yet; the whole book is €14.7M), across 12

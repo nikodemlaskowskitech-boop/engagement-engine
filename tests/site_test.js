@@ -273,9 +273,9 @@ print(json.dumps(r))`;
     check(await p.isHidden("#tour") && !errors.length, "...and it closes, with no script errors", errors.join(" | "));
     const ph = await ctx.newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(base + "index.html"); await ph.waitForTimeout(500);
-    // the page's headline since 21 Nov 2026 is the Performance band's (GRR and NRR), first on the page
-    const top = await ph.$eval("#cs-finding", (e) => e.getBoundingClientRect().top);
-    check(top < 844 - 60, `phone: the Leadership headline (GRR and NRR) is in the first screen (top ${Math.round(top)} px of 844)`);
+    // the page's headline since 11 Dec 2026 is the story above six numbers (GRR and NRR in it)
+    const top = await ph.$eval("#ld-story", (e) => e.getBoundingClientRect().top);
+    check(top < 844 - 60, `phone: the Leadership story (GRR and NRR) starts on the first screen (top ${Math.round(top)} px of 844)`);
     await ph.close();
     // a meeting's free-text note is typed in Slack and may hold anything: never on the public site (18 Nov 2026)
     const notes = [];
@@ -322,10 +322,41 @@ print(json.dumps(r))`;
           && aboutText.includes(mine) && /Claude Code/.test(aboutText) && (await pa.getAttribute("#about-open", "aria-expanded")) === "true",
       "About this project: closed at first, opens in place with the five parts from [demo.about], Claude Code named", heads.join());
     await pa.click("#about-close"); await pa.waitForTimeout(100);
-    check(await pa.isHidden("#about") && await pa.isVisible("#ld-finding"), "...closes, and the cockpit was never behind it");
+    check(await pa.isHidden("#about") && await pa.isVisible("#ld-story"), "...closes, and the cockpit was never behind it");
     await pa.goto(base + "index.html?about"); await pa.waitForTimeout(500);
     check(await pa.isVisible("#about"), "...and ?about opens it straight away (a link to send)");
     await pa.close();
+    // the leader's first screen (11 Dec 2026, Nikodem's review and an outside one: "the business
+    // position first"): a story, six numbers, one finding per question, the panels folded below
+    {
+      const pl = await ctx.newPage(), el = watch(pl);
+      await pl.goto(base + "leader.html#lead"); await pl.waitForTimeout(800);
+      const h = await pl.evaluate(() => ({
+        story: document.getElementById("ld-story").textContent,
+        tiles: [...document.querySelectorAll("#ld-head-tiles .tile")].map((t) => [t.querySelector(".k").textContent, t.querySelector(".v").textContent]),
+        q: [1, 2, 3, 4].map((i) => document.getElementById(`ld-q${i}-finding`).textContent),
+        open: [...document.querySelectorAll("#view-lead details.fold")].map((d) => d.open),
+        cs: document.getElementById("cs-finding").textContent, ld: document.getElementById("ld-finding").textContent,
+        height: document.getElementById("view-lead").getBoundingClientRect().height }));
+      const grr = (h.cs.match(/GRR ([\d.]+%)/) || [])[1], nrr = (h.cs.match(/NRR ([\d.]+%)/) || [])[1], risk = (h.ld.match(/^(€[\d.]+[kM]?) of/) || [])[1];
+      check(grr && nrr && h.story.includes(`kept ${grr}`) && h.story.includes(`ended at ${nrr}`), "the story opens with GRR and NRR, the same as the panel below", h.story);
+      check(h.tiles.map((t) => t[0]).join("|") === "Revenue we manage|Kept (GRR)|Kept and grown (NRR)|Growth this year|Revenue at risk|Renewals, next 6 months"
+            && h.tiles[1][1] === grr && h.tiles[4][1] === risk, "six numbers in business words, the same as the panels (GRR, revenue at risk)", JSON.stringify(h.tiles));
+      check(h.q.every((t) => t.length > 20) && !h.q.join(" ").includes("undefined") && !h.q.join(" ").includes("NaN"), "one finding per question, four questions", h.q.join(" | "));
+      check(h.open.length === 4 && h.open.every((o) => !o) && h.height < 2000, `the leader's page: every section closed, the first screen short (${Math.round(h.height)} px; it was 6,400)`);
+      check(!/data's rule|the flags|segment bar/.test(h.story + h.q.join(" ")), "no engine words in the story or the findings");
+      await pl.click("#ld-q1 > summary"); await pl.waitForTimeout(200);
+      const bar = await pl.$("#cs-bridge .hbars [role=button], #cs-bridge .hbars button, #cs-bridge .hbars .row.click");
+      if (bar) { await bar.click(); await pl.waitForTimeout(300); }
+      check(!bar || (await pl.evaluate(() => !!document.getElementById("cs-list-panel").closest("#ld-q1") && !document.getElementById("cs-list-panel").hidden)),
+        "a bar clicked in a section lists its accounts in that section, never in a closed one");
+      await pl.click("#ld-q1 > summary"); await pl.goto(base + "leader.html#lead"); await pl.waitForTimeout(500);
+      check(!el.length, "no script error on the first screen", el.join(" | "));
+      await pl.goto(base + "mgr_james.html#lead"); await pl.waitForTimeout(800);
+      const m = await pl.evaluate(() => ({ head: document.getElementById("ld-head").hidden, open: [...document.querySelectorAll("#view-lead details.fold")].filter((d) => getComputedStyle(d).display !== "none").map((d) => d.open) }));
+      check(m.head && m.open.length && m.open.every(Boolean), "a manager's page: no story, every section open (managers zero in on the detail)", JSON.stringify(m));
+      await pl.close();
+    }
     const pw = await ctx.newPage(); await pw.setViewportSize({ width: 390, height: 844 });
     await pw.goto(base + "index.html"); await pw.waitForTimeout(500);
     const wide = await pw.evaluate(() => document.documentElement.scrollWidth);
