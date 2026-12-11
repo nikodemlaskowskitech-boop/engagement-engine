@@ -76,12 +76,7 @@ def add_views(con):
         SELECT account_id, amount::DOUBLE AS data_at_risk
         FROM read_csv('{out_sql('account_value')}', all_varchar = true) WHERE flag = 'churn'
     ),
-    forecast AS (
-        -- the owner's (or manager's) latest renewal forecast from the cockpit
-        SELECT account_id, arg_max(properties.status, "timestamp") AS call,
-               arg_max(properties.amount, "timestamp") AS amount
-        FROM engagement WHERE event_name = 'forecast_set' GROUP BY account_id
-    ),
+    forecast AS (SELECT account_id, call, amount FROM forecast_latest),   -- the owner's latest
     flagged AS (
         SELECT account_id, status
         FROM read_csv('{out_sql('flags_churn')}', all_varchar = true)
@@ -112,9 +107,7 @@ def add_views(con):
            greatest(0, c.arr - o.renewal_arr)               AS lost_arr,
            coalesce(r.data_at_risk, 0)                      AS data_at_risk,
            fc.call                                          AS forecast_call,
-           CASE fc.call WHEN 'churn' THEN c.arr
-                        WHEN 'downsize' THEN greatest(0, c.arr - fc.amount)
-                        WHEN 'renew' THEN 0 END             AS forecast_lost,
+           CASE WHEN fc.call IS NOT NULL THEN forecast_loss(c.arr, fc.call, fc.amount) END AS forecast_lost,
            o.reason
     FROM outcomes o
     JOIN crm c USING (account_id)

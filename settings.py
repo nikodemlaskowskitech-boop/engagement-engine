@@ -104,6 +104,15 @@ def reach_text():
     return ", ".join(f"{d} days for {t}" if i == 0 else f"{d} for {t}" for i, (t, d) in enumerate(items))
 
 
+# --- The owner's renewal forecast ([money] forecast_due_days, the forecast spec step 2) ---
+def forecast_call(amount, arr):
+    """The outcome a forecast amount means, never picked by hand (11 Dec 2026): 0 = churn,
+    below today's ARR = downsize, the same = renew, above = expand. The page has the same rule."""
+    if amount <= 0:
+        return "churn"
+    return "downsize" if amount < arr else "renew" if amount == arr else "expand"
+
+
 # The Lambda's lists come from the same pipeline, so the laptop and AWS can't drift apart
 # (they had: retention.py was in one list only).
 SETTINGS["aws"]["engine_steps"] = pipeline("aws")

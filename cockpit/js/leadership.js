@@ -100,7 +100,7 @@
       tile("Growth this year", money(c.up), `expansion, ${c.start ? (100 * c.up / c.start).toFixed(1) : "0"}% of day one`, false) +
       tile("Revenue at risk", money(l.atRisk), `${plural(l.churnN, "account")} · ${l.act} need a call now`, l.act > 0) +
       // honest until owners forecast every renewal (the forecast spec, steps 2-3): coverage, not a fake total
-      tile("Renewals, next 6 months", money(c.aheadArr), `${plural(c.aheadN, "renewal")} · ${c.ownerCalls} with an owner's forecast`, false);
+      tile("Renewals, next 6 months", money(c.aheadArr), `${plural(c.aheadN, "renewal")} · ${c.dueIn} of ${c.due} forecasts due are in`, false);
     $("ld-q1-finding").textContent = c.start
       ? `Churn took ${money(c.churned)} and downsell ${money(c.down)}; expansion added ${money(c.up)}. ${c.teams || ""}`.trim()
       : "No customers here on the first day of the year.";
@@ -219,6 +219,10 @@
     const fData = sum(ahead, (r) => r[3]), fOwner = sum(ahead, (r) => r[4]), fUp = sum(ahead, (r) => r[5]);
     const withOutcome = ahead.filter((r) => r[6] != null), fActual = sum(withOutcome, (r) => r[6]);
     const ownerCalls = fc.owner_calls || 0;
+    // the forecasts due by now ([money] forecast_due_days before each renewal an owner covers), and how
+    // many are in: the honest coverage (the forecast spec, step 2)
+    const dueAccs = ahead.map((r) => byId[r[0]]).filter((a) => a && fcDue(a) != null && fcDue(a) < FC_TODAY);
+    const dueIn = dueAccs.filter((a) => fcNow(a)).length;
     // coverage: the ARR that people own (CSMs and pool members; Self-service has no owner)
     const owned = D.accounts.filter(inSeg).filter((a) => ["csm", "member"].includes((teamById[a.owner_id] || {}).owner_type));
     const people = [...new Set(owned.map((a) => a.owner_id))], covered = sum(owned, (a) => a.arr);
@@ -286,7 +290,7 @@
       { label: "Engine's estimate", from: 0, to: fData, color: "var(--viz-renewal)", value: `${money(fData)} <small>${(fData / Math.max(1, point)).toFixed(1)} pts</small>`,
         onClick: () => caseList("Renewals at risk by the engine's estimate", ahead.filter((r) => r[3] > 0).map(asRow).sort((a, b) => b.dl - a.dl), FC_COLS) },
       // "Owners (1)" read like a test left in production (11 Dec 2026): it is the forecast's coverage
-      { label: `Owners' forecasts (${ownerCalls} of ${ahead.length})`, from: 0, to: fOwner, color: "var(--accent)", value: `${money(fOwner)} <small>${(fOwner / Math.max(1, point)).toFixed(1)} pts</small>`,
+      { label: `Owners' forecasts (${dueIn} of ${dueAccs.length} due)`, from: 0, to: fOwner, color: "var(--accent)", value: `${money(fOwner)} <small>${(fOwner / Math.max(1, point)).toFixed(1)} pts</small>`,
         onClick: () => caseList("At risk with the owners' forecasts", ahead.filter((r) => r[4] > 0).map(asRow).sort((a, b) => b.ol - a.ol), FC_COLS) },
       { sep: true },
       { label: "What happened", from: 0, to: fActual, color: "var(--ink-2)", value: `${money(fActual)} <small>${(fActual / Math.max(1, point)).toFixed(1)} pts</small>`,
@@ -295,7 +299,7 @@
     $("cs-fc-finding").textContent = ahead.length
       ? `The engine expects ${money(fData)} of these renewals to be at risk; in the demo's known outcomes, ${money(fActual)} was really lost.`
       : "No renewals in the next two quarters in this segment.";
-    $("cs-fc-note").textContent = `The engine's estimate treats a customer who needs a call now (Act) as fully at risk, and one whose usage is weak (Watch, Shelfware) as at risk for the part they don't use. An owner's forecast replaces it where one is set (${ownerCalls} of ${plural(ahead.length, "renewal")} so far: a real forecast needs one for every renewal). "What happened" is the demo's own future, generated with the data: it shows how a forecast would be checked, not that it is right. Upside at these renewals: ${money(fUp)}.`;
+    $("cs-fc-note").textContent = `The engine's estimate treats a customer who needs a call now (Act) as fully at risk, and one whose usage is weak (Watch, Shelfware) as at risk for the part they don't use. An owner's forecast replaces it where one is set: one is due ${FC_DUE} days before every renewal an owner covers, and ${dueIn} of the ${dueAccs.length} due so far are in. "What happened" is the demo's own future, generated with the data: it shows how a forecast would be checked, not that it is right. Upside at these renewals: ${money(fUp)}.`;
 
     // 3. what calling in time is worth: like for like, then on today's book
     const calls = (RET.call_accounts || []).filter((r) => inSegAny(r[0]));
@@ -329,7 +333,7 @@
     wl.onclick = () => caseList("At Act, no call yet", waiting.map((id) => byId[id]).filter(Boolean).sort((a, b) => b.arr - a.arr),
       [{ label: "Account", get: (a) => esc(a.account_name) }, { label: "Owner", get: (a) => esc(a.owner || "") }, { label: "ARR", r: true, get: (a) => money(a.arr) }]);
     HEAD.case = { grr, nrr, prior, start, churned, down, up, book, customers: D.accounts.filter(inSeg).length,
-      aheadArr: sum(ahead, (r) => r[1]), aheadN: ahead.length, fData, ownerCalls, kIn, kLate, fewCalls: fewV,
+      aheadArr: sum(ahead, (r) => r[1]), aheadN: ahead.length, fData, ownerCalls, due: dueAccs.length, dueIn, kIn, kLate, fewCalls: fewV,
       teams: $("cs-teams-finding").textContent };
 
     $("cs-method").innerHTML = [
@@ -625,7 +629,7 @@
     const called = (a) => { const t = D.time_to_action.find((r) => r.account_id === a.account_id && r.flag === "churn"); return !!(t && t.call_date); };   // the same rule as every tab: time_to_action
     const planned = (a) => !!planOf(a);
     const overdue = churn.filter((a) => { const p = planOf(a); return p && (planStatus(a, p) || {}).overdue; });
-    const gaps = accs.filter((a) => { const f = (forecasts[a.account_id] || []).slice(-1)[0]; return f && forecastGap(a, f); });
+    const gaps = accs.filter((a) => { const f = fcNow(a); return f && forecastGap(a, f); });
     const actCalled = act.filter(called).length, actPlanned = act.filter(planned).length;
     $("ld-finding").textContent = churn.length
       ? `${segOn() ? segName() + ": " : ""}${money(atRisk)} of ${money(bookArr)} Enterprise and Scale ARR is at risk (${unownedArr ? `${money(unownedArr)} of it has no owner yet; ` : ""}whole book ${money(wholeArr)}); ${!act.length ? "no account is at churn Act." : act.length === actPlanned ? `all ${act.length} churn Act accounts have something planned.` : `${act.length - actPlanned} of ${act.length} churn Act accounts have nothing planned.`}`
@@ -720,7 +724,7 @@
     const lastCust = (id) => { const t = (touchesBy[id] || []).filter((x) => ["meeting_held", "email_sent", "workshop_attended"].includes(x.event)).slice(-1)[0];
       return t ? `${esc(topicName(t.topic))} <small>${fmt(t.date)}</small>` : '<span class="muted">none in 90 days</span>'; };
     const planCell = (a) => { const p = planOf(a); return p ? planText(a, p) : '<span class="bad">none</span>'; };
-    const fcCell = (a) => { const f = (forecasts[a.account_id] || []).slice(-1)[0]; return f ? esc(callText(f)) + (forecastGap(a, f) ? ' <span class="bad">≠ data</span>' : "") : '<span class="muted">none</span>'; };
+    const fcCell = (a) => { const f = fcNow(a); return f ? esc(callText(f)) + (forecastGap(a, f) ? ' <span class="bad">≠ data</span>' : "") : '<span class="muted">none</span>'; };
     const acct = (a) => `${esc(a.account_name)}<small><br>${esc(a.owner || "")}</small>`;
     $("ld-churn-finding").textContent = churn.length ? `${act.length} Act, ${churn.length - act.length} Watch or Shelfware; ${overdue.length} next step${overdue.length === 1 ? " is" : "s are"} overdue.` : "";
     shortList($("ld-churn"), churn, [

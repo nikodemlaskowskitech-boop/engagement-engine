@@ -104,7 +104,7 @@
               && (new Date(s.call_date) - new Date(t.sent_on < s.signal_date ? t.sent_on : s.signal_date)) / 864e5 <= REACH(a.tier))
       .sort((x, y) => (y.r.outcome === "renewed") - (x.r.outcome === "renewed") || (y.r.arr || 0) - (x.r.arr || 0))[0];
     const yr = (d) => fmt(d) + (d.slice(0, 4) !== D.as_of.slice(0, 4) ? " " + d.slice(0, 4) : "");
-    // 11 Dec 2026, readiness check: the task can be dated before the signal's own date (Yarrow Media:
+    // 11 Dec 2026, readiness check: the task can be dated before the signal's own date (one demo account:
     // a task at Act on 11 Sept, the signal at Act from 13 Sept; the engine's two dates are on the
     // tracker to reconcile). The story starts at the earlier one and counts the days from it, so it
     // reads in order: signal, task, call.

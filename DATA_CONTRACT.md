@@ -140,7 +140,7 @@ engine runs.
 | `outcome_checked` | owner_id (who), topic `outcome_check`, intended (the aim), status (yes, partly, no: [work] outcome_results), note, outcome (owner or manager) | Did a next step achieve its aim, answered by its owner; the team lead sees it, nothing to approve (22 Nov 2026). Internal |
 | `commitment_made` | owner_id (who), topic `commitment`, note (what was promised, up to 200 characters), due (by when), outcome (where: [work] commitment_sources; empty from Slack = meeting), status (the document it was tracked from: E2, C1), slack_user | A promise to the customer (22 Nov 2026): from the Slack call form's optional "We committed to…", or tracked in the cockpit (added, or from a possible promise in the documents). Internal |
 | `commitment_closed` | owner_id (who), topic (the commitment's event id), status (kept or dropped: [work] commitment_results), note | How a promise ended. Open past its date = late, worked out on the page. Internal |
-| `forecast_set` | owner_id (who), topic `renewal_forecast`, status (renew, downsize, churn), amount (value expected at renewal), note (reason), outcome (owner or manager) | An owner or their manager set the account's renewal forecast in the cockpit. Internal: never a customer touch |
+| `forecast_set` | owner_id (who), topic `renewal_forecast`, amount (what will renew), confidence (probable, best_case, at_risk; since 11 Dec 2026), status (what the amount means: renew, downsize, churn, expand), note (reason), outcome (owner or manager) | An owner or their manager set the account's renewal forecast, due 90 days before every renewal ([money] forecast_due_days). Only one made in the account's current term counts (an older one was about the last renewal). Internal: never a customer touch |
 
 Topics that matter: `getting_started` (journeys), `churn_call`, `growth_call`,
 `activation_call` (time to action), `qbr` (QBR first and slips), `check_in`.
@@ -223,7 +223,9 @@ turns them into `task_assigned` and `handback_approved` events in
 
 `kind` is `assign` (with `to_owner`) or `handback`. The latest decision per task wins.
 
-Renewal forecasts (`kind` `forecast`) and next steps (`kind` `next_step`, with
+Renewal forecasts (`kind` `forecast`: `amount`, `confidence`, `reason`; since
+11 Dec 2026 the outcome is worked out from the amount on our side, whatever
+`call` says; older ones without `confidence` keep their `call`) and next steps (`kind` `next_step`, with
 `type`, `due`, `note`, `by`, `role`) sit in the same file. Every one is kept
 (the history shows how a forecast moved) and none is skipped for older data:
 like a CRM forecast field, it's about the renewal, not today's numbers.
@@ -278,7 +280,7 @@ needs:
 | `email_sent` | Activity (email) | date, owner (or "automated"), subject = topic |
 | `task_claimed` | Task owner update | who took it, when |
 | `task_assigned` | Task owner update | the new owner, the manager who decided, when |
-| `forecast_set` | Renewal opportunity forecast | category (renew, downsize, churn), amount, reason, who |
+| `forecast_set` | Renewal opportunity forecast | amount, forecast category (best case, probable, at risk), reason, who |
 
 Each event's `event_id` goes into an external-ID field, so a re-run never
 creates duplicates. The direction stays one-way for CS facts: the engine is

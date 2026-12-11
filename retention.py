@@ -39,6 +39,7 @@ from settings import SETTINGS, input_path, out_sql
 sys.stdout.reconfigure(encoding="utf-8")
 
 FORECAST_DAYS = SETTINGS["retention"]["forecast_days"]
+DUE_DAYS = int(SETTINGS["money"]["forecast_due_days"])   # an owner's forecast is due this many days before
 # "in time" = within the account's tier's days to reach the customer (reach_days, settings [journeys])
 
 
@@ -159,7 +160,7 @@ def add_views(con):
     con.sql(f"""
         CREATE VIEW retention_forecast_accounts AS
         WITH up AS (
-            SELECT c.account_id, c.arr, c.renewal_date
+            SELECT c.account_id, c.arr, c.renewal_date, c.tier
             FROM crm c
             WHERE c.renewal_date > DATE '{d1}' AND c.renewal_date <= DATE '{d1}' + {FORECAST_DAYS}
         ),
@@ -169,17 +170,16 @@ def add_views(con):
         value AS (SELECT account_id, flag, amount::DOUBLE AS amount FROM read_csv('{out_sql('account_value')}', all_varchar = true)),
         risk AS (SELECT account_id, amount AS at_risk FROM value WHERE flag = 'churn'),
         gain AS (SELECT account_id, amount AS upside FROM value WHERE flag = 'expansion'),
-        owner AS (
-            SELECT account_id, arg_max(properties.status, "timestamp") AS call,
-                   arg_max(properties.amount, "timestamp") AS amount
-            FROM engagement WHERE event_name = 'forecast_set' GROUP BY account_id
-        ),
+        owner AS (SELECT account_id, call, amount FROM forecast_latest),
         rows AS (
             SELECT u.account_id, u.arr, u.renewal_date,
                    coalesce(r.at_risk, 0) AS data_loss,
-                   CASE o.call WHEN 'churn' THEN u.arr WHEN 'downsize' THEN greatest(0, u.arr - o.amount)
-                               WHEN 'renew' THEN 0 ELSE coalesce(r.at_risk, 0) END AS owner_loss,
+                   CASE WHEN o.call IS NULL THEN coalesce(r.at_risk, 0)
+                        ELSE forecast_loss(u.arr, o.call, o.amount) END AS owner_loss,
                    o.call IS NOT NULL AS has_owner_call,
+                   -- its owner's forecast is due ([money] forecast_due_days before the renewal; the
+                   -- forecast spec): Self-service has no owner to forecast it
+                   u.tier <> 'Self-service' AND u.renewal_date <= DATE '{d1}' + {DUE_DAYS} AS forecast_due,
                    coalesce(g.upside, 0) AS upside,
                    CASE WHEN b.account_id IS NOT NULL THEN greatest(0, u.arr - b.renewal_arr) END AS actual_loss,
                    CASE WHEN b.renewal_arr > u.arr THEN b.renewal_arr - u.arr ELSE 0 END AS actual_gain,
@@ -199,6 +199,7 @@ def add_views(con):
                max(book_arr) AS book_arr,
                sum(data_loss) AS data_loss, sum(owner_loss) AS owner_loss,
                count(*) FILTER (WHERE has_owner_call) AS owner_calls,
+               count(*) FILTER (WHERE forecast_due) AS due, count(*) FILTER (WHERE forecast_due AND has_owner_call) AS due_with_call,
                sum(upside) AS upside,
                sum(actual_loss) FILTER (WHERE has_outcome) AS actual_loss,
                sum(actual_gain) FILTER (WHERE has_outcome) AS actual_gain,
@@ -298,6 +299,7 @@ def main():
     print(f"\nForecast, renewals in the next {f['days']} days: {f['renewals']} ({m(f['up_for_renewal'])} of {m(f['book_arr'])})")
     print(f"  loss, the data's rules {m(f['data_loss'])} ({pts(f['data_loss'])} of GRR); with the owners' "
           f"{f['owner_calls']} forecasts {m(f['owner_loss'])}; upside {m(f['upside'])}")
+    print(f"  owners' forecasts due ({DUE_DAYS} days before the renewal): {f['due_with_call']} of {f['due']} set")
     print(f"  what happened (demo outcomes, {f['with_outcome']} renewals): loss {m(f['actual_loss'])} "
           f"({pts(f['actual_loss'])}), growth {m(f['actual_gain'])}")
     print("\nWhat a call is worth: accounts with a churn task this year, at their next renewal")

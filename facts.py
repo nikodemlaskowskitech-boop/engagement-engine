@@ -215,12 +215,15 @@ def touches(con, account_id=None):
 
 
 def forecasts(con, account_id=None):
-    """Renewal forecasts set in the cockpit (cockpit_sync.py), oldest first."""
+    """Renewal forecasts, oldest first: set in the cockpit (cockpit_sync.py) and, in the demo,
+    the owners' earlier ones (generate_events.py, source cs_history). call = the outcome the
+    amount means; confidence = how sure (none before 11 Dec 2026)."""
     only = f"AND account_id = '{_id(account_id)}'" if account_id else ""
     return rows(con, f"""
         SELECT account_id, "timestamp" AS decided_at, properties.owner_id AS by,
                properties.outcome AS role, properties.status AS call,
-               properties.amount AS amount, properties.note AS reason
+               properties.amount AS amount, properties.confidence AS confidence, properties.note AS reason,
+               context.source AS source
         FROM engagement WHERE event_name = 'forecast_set' {only}
         ORDER BY "timestamp", event_id""")
 

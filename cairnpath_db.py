@@ -139,8 +139,9 @@ def connect():
                 -- status and manager: a manager's decision in the cockpit (cockpit_sync.py);
                 -- amount: a renewal forecast's value (forecast_set); due: a next step's
                 -- date (next_step_set); both from the cockpit; intended: what a next step
-                -- should achieve, or the aim an outcome check is about ([work], 22 Nov 2026)
-                properties: 'STRUCT(owner_id VARCHAR, topic VARCHAR, outcome VARCHAR, note VARCHAR, slack_user VARCHAR, status VARCHAR, manager VARCHAR, amount DOUBLE, due VARCHAR, intended VARCHAR)',
+                -- should achieve, or the aim an outcome check is about ([work], 22 Nov 2026);
+                -- confidence: how sure a renewal forecast is ([work] forecast_confidence, 11 Dec 2026)
+                properties: 'STRUCT(owner_id VARCHAR, topic VARCHAR, outcome VARCHAR, note VARCHAR, slack_user VARCHAR, status VARCHAR, manager VARCHAR, amount DOUBLE, due VARCHAR, intended VARCHAR, confidence VARCHAR)',
                 context:    'STRUCT(source VARCHAR)'
             }})
         """)
@@ -151,7 +152,7 @@ def connect():
             CREATE TABLE engagement AS
             SELECT NULL::VARCHAR AS event_id, NULL::VARCHAR AS event_name, NULL::VARCHAR AS event_type,
                    NULL::TIMESTAMP AS "timestamp", NULL::VARCHAR AS account_id, NULL::VARCHAR AS user_id,
-                   NULL::STRUCT(owner_id VARCHAR, topic VARCHAR, outcome VARCHAR, note VARCHAR, slack_user VARCHAR, status VARCHAR, manager VARCHAR, amount DOUBLE, due VARCHAR, intended VARCHAR) AS properties,
+                   NULL::STRUCT(owner_id VARCHAR, topic VARCHAR, outcome VARCHAR, note VARCHAR, slack_user VARCHAR, status VARCHAR, manager VARCHAR, amount DOUBLE, due VARCHAR, intended VARCHAR, confidence VARCHAR) AS properties,
                    NULL::STRUCT(source VARCHAR) AS context, NULL::DATE AS event_date
             WHERE false
         """)
@@ -244,6 +245,26 @@ def connect():
                DATE '9999-12-31', c.contracted_events
         FROM crm_all c
     """)
+    # The owner's (or manager's) latest forecast for each account's coming renewal, one row each
+    # (11 Dec 2026). Only forecasts made in the current term count: one made before the last
+    # renewal was about that renewal. One struct per row, so the call and its amount always come
+    # from the same forecast (two arg_max calls skipped a NULL amount and paired a later "renew"
+    # with an older downsize).
+    con.sql("""
+        CREATE VIEW forecast_latest AS
+        SELECT account_id, f.call, f.amount, f.confidence, f.decided_at, f.by
+        FROM (SELECT e.account_id,
+                     arg_max({'call': e.properties.status, 'amount': e.properties.amount,
+                              'confidence': e.properties.confidence, 'decided_at': e."timestamp",
+                              'by': e.properties.owner_id}, e."timestamp") AS f
+              FROM engagement e JOIN crm_all c USING (account_id)
+              WHERE e.event_name = 'forecast_set' AND e.event_date >= c.contract_start
+              GROUP BY e.account_id)
+    """)
+    # What a forecast expects to lose at renewal: today's ARR less the amount (since 11 Dec 2026
+    # every forecast has one); before that, a churn had no amount (all of it) and a renew none.
+    con.sql("""CREATE MACRO forecast_loss(arr, call, amount) AS
+               coalesce(greatest(0, arr - amount), CASE call WHEN 'churn' THEN arr ELSE 0 END)""")
 
     cols = "period_start, period_end, starting_arr, new_logo_arr, expansion_arr, contraction_arr, churned_arr, ending_arr"
     if bridge_file.exists():

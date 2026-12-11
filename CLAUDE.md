@@ -188,8 +188,10 @@ One JSON event per line, one file per day in `data/events/`.
   managers' decisions). Slack clicks add task_claimed events and meeting_held
   with properties.outcome, .note and .slack_user. The cockpit adds
   task_assigned (properties.owner_id = new owner, topic = flag, .status,
-  .manager), handback_approved and forecast_set (a renewal forecast: .status =
-  renew | downsize | churn, .amount, .note = reason, .owner_id = who,
+  .manager), handback_approved and forecast_set (a renewal forecast: .amount = what will
+  renew, .confidence = probable | best_case | at_risk, .status = what the amount means
+  (renew | downsize | churn | expand), .note = reason, .owner_id = who; the generator
+  writes the owners' earlier ones, source cs_history,
   .outcome = owner | manager; internal, never a customer touch) and
   next_step_set (action planned: .status = call | qbr | email | internal,
   .due, .note, .owner_id, .outcome, .intended = its aim; internal too),

@@ -64,6 +64,11 @@ max_forecast_pct = 200
 # When an owner's renewal forecast is this share of ARR away from the data's
 # number, the cockpit marks it "≠ data" (worth a conversation).
 forecast_gap_share = 0.25
+# The owner's renewal forecast (the forecast spec, step 2, 11 Dec 2026): due this many days
+# before every renewal, flagged or not; accuracy is read at this horizon. An amount above
+# forecast_max_share x ARR is refused as a typo (best case can exceed today's ARR).
+forecast_due_days = 90
+forecast_max_share = 3
 
 # ARR at risk, per churn status. A number = that share of the ARR (1.0 = all
 # of it: usage and users falling, they may leave). "unused" = the unused part,
@@ -368,6 +373,9 @@ outcome_results = { yes = "Achieved", partly = "Partly", no = "Not achieved" }
 # a commitment (a promise to the customer): where it was made, and how it ended
 commitment_sources = { meeting = "In a meeting", email = "In an email", call = "In a call (notes)", other = "Elsewhere" }
 commitment_results = { kept = "Kept", dropped = "Dropped" }
+# how sure an owner is of their renewal forecast (the sales categories leaders already speak);
+# the outcome is never picked: it follows from the amount against today's ARR
+forecast_confidence = { probable = "Probable", best_case = "Best case", at_risk = "At risk" }
 
 [handover]
 # Handover briefs (handover.py): where the three silos' exports live (the demo

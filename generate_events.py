@@ -1407,6 +1407,110 @@ def write_renewal_outcomes(accounts, called):
     return path
 
 
+# The owners' renewal forecasts (the forecast spec, step 2, 11 Dec 2026): due FORECAST_DUE_DAYS
+# before every Enterprise and Scale renewal. Most are made on time, some late, a few never (blank
+# stays blank). Owners know things usage doesn't, but lean optimistic: a loss is often called a
+# renewal, a flat renewal is mostly "probable". Some update their call 30 days out, closer to what
+# happens. Own random generator, written last: no other number moves.
+FORECAST_DUE_DAYS = 90
+FORECAST_TIMING = (0.80, 0.12, 0.08)      # on time, late, never
+FORECAST_UPDATE = 0.4                     # share that update it 30 days before the renewal
+# what the owner says, by what really happens: (share, call as a share of ARR, how sure)
+OWNER_CALLS = {
+    "churned":   [(0.50, 0.0, "at_risk"), (0.25, 0.5, "at_risk"), (0.25, 1.0, "probable")],
+    "downsized": [(0.30, None, "probable"), (0.20, None, "at_risk"), (0.50, 1.0, "probable")],
+    "renewed":   [(0.80, 1.0, "probable"), (0.10, 0.8, "at_risk"), (0.10, 1.2, "best_case")],
+    "expanded":  [(0.50, 1.0, "probable"), (0.50, None, "best_case")],
+}
+FORECAST_REASONS = {      # the "why" an owner types, by the outcome their amount means
+    "churn": ["Sponsor left and nobody owns the tool now.", "They are moving to a competitor.",
+              "No budget for next year, confirmed by finance."],
+    "downsize": ["Usage well below contract: they will cut the volume.", "One team stopped using it.",
+                 "Budget review: they asked for a smaller tier."],
+    "renew": ["Usage steady, sponsor confirmed the renewal.", "Healthy account, no concerns raised.",
+              "Renewal agreed in principle in the last check-in."],
+    "expand": ["A second team is onboarding: volume will grow.", "Usage above contract for months.",
+               "They asked for the experiments add-on."],
+}
+
+
+def owner_call(rng, outcome, before, after):
+    """One owner's forecast for a renewal: (amount, how sure), drawn from OWNER_CALLS."""
+    options = OWNER_CALLS[outcome]
+    share, sure = rng.choices([(s, c) for _, s, c in options], weights=[w for w, _, _ in options])[0]
+    if share == 1.0:
+        return before, sure                                  # "renews as it is": today's ARR exactly
+    amount = after * rng.uniform(0.9, 1.1) if share is None else before * share
+    return int(round(amount, -3)), sure
+
+
+def call_of(amount, arr):
+    """The outcome an amount means (settings.forecast_call, the engine's rule, on rounded amounts)."""
+    return "churn" if amount <= 0 else "downsize" if amount < arr else "renew" if amount == arr else "expand"
+
+
+def write_forecasts(accounts, outcomes_path):
+    """data/engagement/forecast_history.jsonl: the owners' forecasts for the year's renewals
+    and the coming ones whose forecast is already due. Returns (forecasts, renewals due, updates)."""
+    rng = random.Random(SEED + 23)
+    upcoming = {}
+    with outcomes_path.open() as f:
+        for r in csv.DictReader(f):
+            upcoming[r["account_id"]] = (date.fromisoformat(r["renewal_date"]), r["outcome"], int(r["renewal_arr"]))
+    rows, due, updates = [], 0, 0
+    for acc in accounts:
+        owner = acc["csm"] or acc["member"] or acc["pool"]
+        if not (acc["in_crm"] and owner):
+            continue                                         # Self-service: nobody forecasts it
+        renewals = []                                        # (renewal day, outcome, ARR before, after)
+        if acc["lost"]:                                      # left at its renewal this year
+            renewals.append((acc["ends"], "churned", arr_of(acc), 0))
+        elif acc["renewal_change"]:                          # renewed this year
+            outcome, before = acc["renewal_change"]
+            renewals.append((acc["contract_start"], outcome, before, arr_of(acc)))
+        if acc["id"] in upcoming:                            # renews after the data
+            renewal, outcome, after = upcoming[acc["id"]]
+            renewals.append((renewal, outcome, arr_of(acc), after))
+        for renewal, outcome, before, after in renewals:
+            due_day = renewal - timedelta(days=FORECAST_DUE_DAYS)
+            if not (START_DATE <= due_day <= END_DATE):
+                continue                                     # not due yet, or before the data
+            due += 1
+            timing = rng.choices(("on_time", "late", "never"), weights=FORECAST_TIMING)[0]
+            if timing == "never":
+                continue
+            made = due_day - timedelta(days=rng.randint(0, 10)) if timing == "on_time" else due_day + timedelta(days=rng.randint(20, 60))
+            calls = [(made, *owner_call(rng, outcome, before, after))]
+            if rng.random() < FORECAST_UPDATE:               # a second word 30 days out, nearer the truth
+                later = renewal - timedelta(days=30 + rng.randint(-5, 5))
+                amount = (after if after in (0, before) else int(round(after, -3))) if rng.random() < 0.6 else calls[0][1]
+                sure = "probable" if amount >= before else "at_risk"
+                if later > made:
+                    calls.append((later, amount, sure))
+                    updates += 1
+            rows += forecast_events(rng, acc, owner, renewal, before, calls)
+    rows.sort(key=lambda e: (e["timestamp"], e["account_id"]))
+    with (OUT_DIR / "engagement" / "forecast_history.jsonl").open("w") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rows)
+    return len(rows), due, updates
+
+
+def forecast_events(rng, acc, owner, renewal, before, calls):
+    """forecast_set events for one renewal, each made in the term it is about (before the renewal)."""
+    rows = []
+    for day, amount, sure in calls:
+        day = nearest_weekday(day)
+        if day > END_DATE or day >= renewal:
+            continue
+        call = call_of(amount, before)
+        reasons = FORECAST_REASONS[call]
+        e = cs_event(rng, "forecast_set", local_time(rng, day, acc["region"], 11), acc, owner, "renewal_forecast")
+        e["properties"].update({"outcome": "owner", "status": call, "amount": float(amount), "confidence": sure,
+                                "note": reasons[zlib.crc32((acc["id"] + day.isoformat()).encode()) % len(reasons)]})
+        rows.append(e)
+    return rows
+
+
 def write_renewal_history(accounts):
     """The renewals inside the data window, as a CRM's closed renewals would show
     them, with the ARR before and after: accounts that renewed (flat, expanded or
@@ -1694,6 +1798,7 @@ if __name__ == "__main__":
     history_path, renewals_in_year = write_renewal_history(accounts)
     bridge_path = write_arr_bridge_history(accounts)
     y1_events, y1_touches, y1_accounts, y1_dips = write_year_one(accounts)
+    n_fc, n_due, n_upd = write_forecasts(accounts, outcomes_path)     # last: nothing else moves
     print(f"Accounts:   {len(accounts)} ({sum(a['in_crm'] for a in accounts)} in the CRM)")
     print(f"CS team:    {team_path}")
     print(f"CRM table:  {crm_path}")
@@ -1722,4 +1827,5 @@ if __name__ == "__main__":
     print(f"Data gaps:  {len(gaps)} planted (" + ", ".join(f"{a} {i}" for i, a in gaps) + ")")
     hooks = sorted((a["growth_hook"], a["hook_expected"], a["id"]) for a in accounts if a.get("growth_hook"))
     print(f"Growth hooks: {len(hooks)} planted (" + ", ".join(f"{a} {h}{'' if x == 'show' else ' ' + x}" for h, x, a in hooks) + ")")
+    print(f"Forecasts:  {n_fc} owners' renewal forecasts for {n_due} renewals due ({n_upd} updated 30 days out)")
     print(f"Outcomes:   {outcomes_path} (renewals in the {OUTCOME_HORIZON_DAYS} days after the data, for backtest.py)")

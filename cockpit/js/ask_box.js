@@ -172,7 +172,7 @@
     // "Expansion Act", "Churn Shelfware", "QBR coming up" (the status already names the QBR)
     const flags = acc ? acc.flags.filter((f) => ["churn", "expansion", "growth", "qbr"].includes(f.flag))
       .map((f) => f.flag === "qbr" ? f.status : f.flag[0].toUpperCase() + f.flag.slice(1) + " " + f.status) : [];
-    const own = (n) => esc(n) + (/s$/i.test(n) ? "'" : "'s");       // Nettle Foods', Juniper Software's
+    const own = (n) => esc(n) + (/s$/i.test(n) ? "'" : "'s");       // "Acme Foods'", "Acme Software's"
     const facts = acc ? [acc.tier, "ARR " + money(acc.arr), ...flags].join(" · ") : "";
     const docs = a.sources.filter((s) => s.id !== "DATA");
     host.innerHTML = `<h2>See it work: ${plural(S.answers.length, "saved answer")}</h2>` +

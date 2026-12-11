@@ -36,8 +36,10 @@
       return t ? metArr(as) / t : null; }).filter((x) => x != null)));
     const ups = kAccs.filter((a) => a.renewal_date && day(a.renewal_date) > RUN && day(a.renewal_date) <= RUN + fdays);
     const upArr = ups.reduce((t, a) => t + (a.arr || 0), 0);
-    const loss = ups.reduce((t, a) => { const fc = (forecasts[a.account_id] || []).slice(-1)[0]; return t + (fc ? expectedLoss(a, fc) : dataRisk(a)); }, 0);
+    const loss = ups.reduce((t, a) => { const fc = fcNow(a); return t + (fc ? expectedLoss(a, fc) : dataRisk(a)); }, 0);
     const grr = upArr ? (upArr - loss) / upArr : null;
+    // forecasts due by now (the forecast spec: [money] forecast_due_days before each renewal) and how many are in
+    const kDue = ups.filter((a) => fcDue(a) != null && fcDue(a) < FC_TODAY), kDueIn = kDue.filter((a) => fcNow(a)).length;
     const p100 = (x) => (x == null ? "–" : `${Math.round(100 * x)}%`);
     // growth apart from churn, as the leader reports them (20 Nov 2026): the upside the expansion
     // flags put in play, never netted against the risk
@@ -57,9 +59,10 @@
       tile("ARR met in 30 days", p100(kArr ? kMet / kArr : null), `${money(kMet)} of ${money(kArr)} · median for ${kind}: ${p100(medMetV)}`,
         medMetV != null && kArr && kMet / kArr < medMetV) +
       tile(`Renewals, next ${fdays} days`, grr == null ? "–" : `${p100(grr)} kept`,
-        upArr ? `forecast: ${money(upArr - loss)} of ${money(upArr)} · the book: ${p100(ref.forecast_grr)}` : "no renewal in the window",
-        grr != null && ref.forecast_grr != null && grr < ref.forecast_grr);
-    $("mb-kpi-note").textContent = `The leader's numbers, on this book, with the same definitions: they add up to the book's. At risk: Act counts the whole ARR, Watch and Shelfware the unused part. Met: a meeting in the last 30 days, counted by the account's ARR, not by the number of meetings. Renewals: the owner's forecast where set, else the data's, as on the leader's page.`;
+        upArr ? `forecast: ${money(upArr - loss)} of ${money(upArr)} · the book: ${p100(ref.forecast_grr)}` +
+          (kDue.length ? ` · ${kDueIn} of ${kDue.length} forecasts due are in` : "") : "no renewal in the window",
+        (grr != null && ref.forecast_grr != null && grr < ref.forecast_grr) || kDueIn < kDue.length);
+    $("mb-kpi-note").textContent = `The leader's numbers, on this book, with the same definitions: they add up to the book's. At risk: Act counts the whole ARR, Watch and Shelfware the unused part. Met: a meeting in the last 30 days, counted by the account's ARR, not by the number of meetings. Renewals: the owner's forecast where set, else the data's, as on the leader's page; a forecast is due ${D.settings.forecast_due_days ?? 90} days before every renewal.`;
 
     // 1. workload
     const mine = (p) => workOf(p).filter(LIVE);
@@ -156,7 +159,7 @@
       const flag = f ? fl(a, f) : null, m = f ? lastMeeting(a.account_id, topics) : null;
       const sev = flag ? (f === "churn" ? (flag.status === "Act" ? "critical" : "warning") : severity(flag)) : "";
       const gs = f === "growth" ? growthState(a) : null;
-      const v = flag ? valueOf(flag) : null, fc = (forecasts[a.account_id] || []).slice(-1)[0], gap = fc && forecastGap(a, fc);
+      const v = flag ? valueOf(flag) : null, fc = fcNow(a), gap = fc && forecastGap(a, fc);
       const valueCell = `<b>${money(v != null ? v : a.arr)}</b><small><br>${v != null ? (f === "churn" || (flag && flag.status === "Unused add-on") ? "at risk" : "upside") + " of " + money(a.arr) : "ARR"}` +
         (fc ? `<br>${fc.role === "manager" ? "Manager" : "Owner"}: ${esc(callText(fc))}${gap ? ' <span class="bad">≠ data</span>' : ""}` : "") + "</small>";
       return `<tr class="click" tabindex="0" data-id="${esc(a.account_id)}"><td>${esc(a.account_name)}<small><br>${esc(a.tier)}</small></td><td class="num">${valueCell}</td><td>${spark(a.util)}</td>` +
