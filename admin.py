@@ -61,6 +61,9 @@ def page(conf):
 
 def make_server(conf, port):
     host_ok = {f"localhost:{port}"}
+    # the friendly name (settings [admin] page_name, via the hosts file) only redirects: the sign-in
+    # returns to localhost, and a session started under another name would lose its PKCE secret
+    friendly = {f"{SETTINGS['admin']['page_name']}:{port}", SETTINGS["admin"]["page_name"]}
 
     class Page(http.server.BaseHTTPRequestHandler):
         def _send(self, code, body=b"", kind="text/plain; charset=utf-8"):
@@ -75,6 +78,12 @@ def make_server(conf, port):
             self.wfile.write(body)
 
         def do_GET(self):
+            if self.headers.get("Host") in friendly:
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{port}/")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
             if self.headers.get("Host") not in host_ok:          # DNS rebinding: only the address we opened
                 return self._send(403, b"Open http://localhost:%d/" % port)
             path = urlsplit(self.path).path
