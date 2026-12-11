@@ -54,7 +54,7 @@ def prompt_sha():
 
 
 def clean(checks):
-    return not any(checks.get(k) for k in ("unknown_citations", "uncited_sentences", "unverified_numbers", "label_mixups"))
+    return not any(checks.get(k) for k in ("unknown_citations", "uncited_sentences", "unverified_numbers", "label_mixups", "links"))
 
 
 def stale(saved, rows, export):
