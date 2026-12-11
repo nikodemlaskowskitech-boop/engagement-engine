@@ -2151,12 +2151,14 @@ Read a file's entry before changing that file, and update the entry in the same 
   detector) deferred the same day: no data to make the case, Comprehend isn't
   in eu-north-1 and reads English and Spanish only, Presidio is heavy
   (PRIVACY.md, spec Feature requests). Zero trust: the data perimeter (bucket
-  policy) built 4 Nov 2026; GuardDuty on its free trial from 5 Nov 2026 (keep
-  or switch off before about 5 Dec); IAM Access Analyzer 5 Nov 2026; our own KMS key
+  policy) built 4 Nov 2026; GuardDuty on its free trial from 5 Nov 2026 (kept
+  after it ended, about 5 Dec); IAM Access Analyzer 5 Nov 2026; our own KMS key
   5 Nov 2026; Cost Anomaly Detection 5 Nov 2026 (AWS spend only: it never
   sees the Anthropic API bill); the AI spend ledger with budgets per feature
   5 Nov 2026; GitHub push protection and a $10 Anthropic spend limit 5 Nov
-  2026; cockpit decisions checked on our side and AI briefs only on the
+  2026 (checked again 11 Dec 2026 on the Console's Billing page: prepaid credits, auto-reload
+  off, "API requests will stop when your balance runs out", so the balance is the hard cap;
+  the claude.ai plan's usage credits are a separate account and play no part); cockpit decisions checked on our side and AI briefs only on the
   admin's request (request_briefs.py) 5 Nov 2026; Access Analyzer baseline 0.
   Phase 7 done. Phase 8: README rewritten 5 Nov 2026 (architecture diagram,
   one run step by step, controls and cost tables); demo walkthrough (DEMO.md),
