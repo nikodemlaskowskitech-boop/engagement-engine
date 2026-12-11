@@ -128,11 +128,19 @@
     </section>
 
     <section class="view" id="view-lead" role="tabpanel" aria-labelledby="tab-lead" hidden>
-      <p class="voice">Leadership always asked me three things: are we keeping the revenue we have, what's red and what are we doing about it, and is the team in the right places. This page answers them in that order.</p>
-      <!-- Performance first (21 Nov 2026, the leadership assessment): Business case folded into this
-           page. Leader only: the band shows where the page carries the retention data (roles.py). -->
+      <!-- The first screen (11 Dec 2026, Nikodem's review and an outside one: "the page introduces the
+           questions but doesn't give me the business position"; 19 sections on the first layer).
+           A two-sentence story, six numbers, then one finding per question; every panel below is
+           unchanged, one click down (closed for the leader, open on a manager's page). drawHead()
+           in leadership.js writes it from the numbers the panels already work out. -->
+      <div id="ld-head" hidden>
+        <p class="story" id="ld-story"></p>
+        <div class="tiles head" id="ld-head-tiles"></div>
+      </div>
+      <p class="voice" id="ld-intro">Leadership always asked me three things: are we keeping the revenue we have, what's red and what are we doing about it, and is the team in the right places. This page answers them in that order.</p>
       <div id="ld-perf" hidden>
-        <h2 class="band">Performance: how did we do?</h2>
+      <details class="fold" id="ld-q1">
+        <summary><span class="q">1 · Are we keeping and growing revenue?</span><span class="finding small" id="ld-q1-finding"></span><span class="more">See where the year's revenue went, by team</span></summary>
         <p class="finding" id="cs-finding"></p>
         <p class="sub" id="cs-sub"></p>
         <div class="tiles" id="cs-tiles"></div>
@@ -144,13 +152,17 @@
           <div class="tablewrap" id="cs-teams"></div>
           <p class="note" id="cs-teams-note"></p>
         </div>
-        <div class="grid2 even">
           <div class="panel">
             <h2>Where the year's ARR went</h2>
             <p class="finding small" id="cs-bridge-finding"></p>
             <div id="cs-bridge"></div>
             <p class="note" id="cs-bridge-note"></p>
           </div>
+      </details>
+      </div>
+      <details class="fold" id="ld-q2">
+        <summary><span class="q">2 · Where could we lose or win revenue next?</span><span class="finding small" id="ld-q2-finding"></span><span class="more">See the renewals ahead, the accounts at risk and the growth in play</span></summary>
+        <div id="ld-perf-fc" hidden>
           <div class="panel">
             <h2>The next two quarters</h2>
             <p class="finding small" id="cs-fc-finding"></p>
@@ -158,24 +170,9 @@
             <p class="note" id="cs-fc-note"></p>
           </div>
         </div>
-        <div class="panel">
-          <h2>What calling in time is worth</h2>
-          <p class="finding small" id="cs-call-finding"></p>
-          <div id="cs-call"></div>
-          <button class="link" id="cs-call-waiting" hidden></button>
-          <p class="note" id="cs-call-note"></p>
-        </div>
-        <div class="panel" id="cs-list-panel" hidden>
-          <h2 id="cs-list-title"></h2>
-          <div class="tablewrap" id="cs-list"></div>
-        </div>
-        <h2 class="band">Exposure and the team: what's at stake now</h2>
-      </div>
       <p class="finding" id="ld-finding"></p>
-      <p class="sub">Sorted by value, which guides the work and is never anyone's credit. The segment bar applies; every number opens its accounts.</p>
+      <p class="sub">Sorted by the money at stake, which guides the work and is never anyone's credit. Every number opens its accounts.</p>
       <div id="ld-tiles"></div>
-      <!-- Exposure (21 Nov 2026, the leadership assessment, step 2): how concentrated the risk is,
-           and what moved this quarter, both ways -->
       <div class="grid2 even" id="ld-exposure">
         <div class="panel">
           <h2>How concentrated the risk is</h2>
@@ -189,23 +186,44 @@
           <p class="note" id="ld-move-note"></p>
         </div>
       </div>
-      <!-- Signals (22 Nov 2026, the leadership design I1): what's changing. Fixed lines, discussed
-           only when they move; the portfolio's themes from the documents; one cross-signal rule -->
-      <h2 class="band" id="ld-signals-band">Signals: what's changing</h2>
-      <div class="grid2 even" id="ld-signals">
-        <div class="panel"><h2>Shelfware among new accounts</h2><p class="finding small" id="sg-cohort"></p><div id="sg-cohort-chart"></div><p class="note" id="sg-cohort-note"></p></div>
-        <div class="panel"><h2>Under the 40% usage line</h2><p class="finding small" id="sg-usage"></p><div id="sg-usage-chart"></div><p class="note" id="sg-usage-note"></p></div>
-      </div>
-      <div class="grid2 even" id="ld-signals-2">
-        <div class="panel"><h2>What customers raise</h2><p class="finding small" id="sg-themes-finding"></p><ul class="sum-list" id="sg-themes"></ul><p class="note" id="sg-themes-note"></p></div>
-        <div class="panel"><h2>Where the signals meet</h2><p class="finding small" id="sg-cross-finding"></p><ul class="sum-list" id="sg-cross"></ul><p class="note" id="sg-cross-note"></p></div>
-      </div>
       <div class="panel" id="ld-trail-panel" hidden>
         <h2 id="ld-trail-title"></h2>
         <div class="tablewrap" id="ld-trail-list"></div>
       </div>
-      <!-- the managers' work queues (21 Nov 2026, the leadership assessment, step 3): on a manager's
-           page in full; the leader gets one line, naming the team, only when a queue needs a manager -->
+        <div class="panel">
+          <h2>Churn: biggest ARR at risk first</h2>
+          <p class="finding small" id="ld-churn-finding"></p>
+          <div class="examples tablewrap" id="ld-churn"></div>
+        </div>
+        <div class="panel" id="ld-growth-panel">
+          <h2>Growth: where the opportunity is, and are we on it</h2>
+          <p class="finding small" id="ld-growth-finding"></p>
+          <div class="tablewrap"><table id="ld-growth-mix"></table></div>
+          <h3 id="ld-growth-mix-title" hidden></h3>
+          <div class="tablewrap" id="ld-growth-mix-list"></div>
+          <h3>Biggest first</h3>
+          <div class="examples tablewrap" id="ld-growth"></div>
+          <div class="trend-block" id="ld-growth-trend-block">
+            <h3>Over the year, week by week: accounts with growth in play</h3>
+            <div class="trend-chart" id="ld-growth-trend"></div>
+            <div class="legend" id="ld-growth-legend"></div>
+            <h3 id="ld-growth-week-title">Click a week to list the accounts</h3>
+            <div class="tablewrap" id="ld-growth-week"></div>
+          </div>
+          <p class="note" id="ld-growth-note"></p>
+        </div>
+      </details>
+      <details class="fold" id="ld-q3">
+        <summary><span class="q">3 · Are we acting in time?</span><span class="finding small" id="ld-q3-finding"></span><span class="more">See what reaching customers in time is worth, and where a manager is needed</span></summary>
+        <div id="ld-perf-call" hidden>
+        <div class="panel">
+          <h2>What calling in time is worth</h2>
+          <p class="finding small" id="cs-call-finding"></p>
+          <div id="cs-call"></div>
+          <button class="link" id="cs-call-waiting" hidden></button>
+          <p class="note" id="cs-call-note"></p>
+        </div>
+        </div>
       <div class="panel" id="ld-ops-line" hidden>
         <h2>Where a manager is needed</h2>
         <p class="finding small" id="ld-ops-finding"></p>
@@ -245,49 +263,43 @@
           </div>
         </div>
         <div class="panel" id="ld-data-panel">
-          <h2>Data missing: what the flags can't see</h2>
+          <h2>Data missing: what we can't see</h2>
           <p class="finding small" id="ld-data-finding"></p>
           <div class="examples tablewrap" id="ld-data"></div>
           <p class="note" id="ld-data-note"></p>
         </div>
       </div>
-        <div class="panel">
-          <h2>Churn: biggest ARR at risk first</h2>
-          <p class="finding small" id="ld-churn-finding"></p>
-          <div class="examples tablewrap" id="ld-churn"></div>
-        </div>
-        <div class="panel" id="ld-growth-panel">
-          <h2>Growth: where the opportunity is, and are we on it</h2>
-          <p class="finding small" id="ld-growth-finding"></p>
-          <div class="tablewrap"><table id="ld-growth-mix"></table></div>
-          <h3 id="ld-growth-mix-title" hidden></h3>
-          <div class="tablewrap" id="ld-growth-mix-list"></div>
-          <h3>Biggest first</h3>
-          <div class="examples tablewrap" id="ld-growth"></div>
-          <div class="trend-block" id="ld-growth-trend-block">
-            <h3>Over the year, week by week: accounts with growth in play</h3>
-            <div class="trend-chart" id="ld-growth-trend"></div>
-            <div class="legend" id="ld-growth-legend"></div>
-            <h3 id="ld-growth-week-title">Click a week to list the accounts</h3>
-            <div class="tablewrap" id="ld-growth-week"></div>
-          </div>
-          <p class="note" id="ld-growth-note"></p>
-        </div>
       <div class="panel">
         <h2>Team: in front of customers, against the median</h2>
         <p class="finding small" id="ld-team-finding"></p>
         <div class="tablewrap"><table id="ld-team"></table></div>
         <p class="note">Meetings held in the last 30 days and the share of each owner's accounts met in that time, against the median of owners of the same kind (CSMs with CSMs, pool members with pool members). Counts, not hours: the data has no meeting length. Pools are queues, not people, so they aren't listed.</p>
       </div>
-      <!-- one rule per number (22 Nov 2026, the definitions pass): the names every page uses -->
+      </details>
+      <details class="fold" id="ld-q4">
+        <summary><span class="q">4 · What's changing?</span><span class="finding small" id="ld-q4-finding"></span><span class="more">See the signals: new accounts, usage, what customers raise</span></summary>
+      <h2 class="band" id="ld-signals-band">Signals: what's changing</h2>
+      <div class="grid2 even" id="ld-signals">
+        <div class="panel"><h2>Shelfware among new accounts</h2><p class="finding small" id="sg-cohort"></p><div id="sg-cohort-chart"></div><p class="note" id="sg-cohort-note"></p></div>
+        <div class="panel"><h2>Under the 40% usage line</h2><p class="finding small" id="sg-usage"></p><div id="sg-usage-chart"></div><p class="note" id="sg-usage-note"></p></div>
+      </div>
+      <div class="grid2 even" id="ld-signals-2">
+        <div class="panel"><h2>What customers raise</h2><p class="finding small" id="sg-themes-finding"></p><ul class="sum-list" id="sg-themes"></ul><p class="note" id="sg-themes-note"></p></div>
+        <div class="panel"><h2>Where the signals meet</h2><p class="finding small" id="sg-cross-finding"></p><ul class="sum-list" id="sg-cross"></ul><p class="note" id="sg-cross-note"></p></div>
+      </div>
+      </details>
+        <div class="panel" id="cs-list-panel" hidden>
+          <h2 id="cs-list-title"></h2>
+          <div class="tablewrap" id="cs-list"></div>
+        </div>
       <details class="panel glossary" id="ld-glossary">
         <summary><h2>Definitions used on this page</h2></summary>
         <dl class="facts" id="ld-glossary-list"></dl>
       </details>
-      <div class="panel" id="cs-method-panel">
-        <h2>How these numbers are worked out</h2>
+      <details class="panel" id="cs-method-panel">
+        <summary><h2>How these numbers are worked out</h2></summary>
         <ul class="method" id="cs-method"></ul>
-      </div>
+      </details>
     </section>
 
     <section class="view" id="view-mybook" role="tabpanel" aria-labelledby="tab-mybook" hidden>

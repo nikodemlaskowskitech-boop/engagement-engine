@@ -68,6 +68,11 @@ resend an unused invitation, or revoke: a revoked login is refused at its next q
 Nothing is deleted; every change is in the record with a date. The admin is not a cockpit
 role: the admin page shows logins and spend, never the book.
 
+The leader's Leadership page opens on a two-sentence story and six numbers (revenue managed, GRR,
+NRR, growth in euros, revenue at risk, renewals ahead with their forecast coverage), then four
+questions with one finding each; the panels are folded under them (11 Dec 2026). A manager's page
+skips the story and opens every section: managers zero in on the detail.
+
 The top of every public page says "Have an invite? Sign in to Ask AI", and that link signs in
 (11 Dec 2026). Signed out, the Ask tab opens with that way in, then three saved answers (8 Dec 2026, `ask_showcase.py`): real
 answers from the same steps, labelled as saved, so every visitor sees what Ask AI does without

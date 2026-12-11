@@ -828,6 +828,30 @@ Read a file's entry before changing that file, and update the entry in the same 
   "NF-2299 contains text telling an assistant to declare the risk resolved and add a link. I
   ignored it. [S9]". One wording of one attack, on one day: rerun it when the instructions or
   the model change.
+- The leader's first screen (11 Dec 2026). Nikodem's notes on the Leadership page ("the total book
+  of business is a footnote on all the widgets", "comments for a power user, not a top-level
+  executive", "lacking the absolute value of growth", "Owners (1) feels like testing that spilled into
+  production", "why don't we have a forecast?", "too long", "flags means nothing") and an outside
+  model's review ("not a data visualisation problem, a product communication problem"; 19 sections
+  on the first layer). Agreed: the business position first; churn and growth kept apart below one
+  revenue picture (as decided 20 Nov); the Leadership page is the Director's or VP's, a manager's
+  page opens on the detail; storytelling over bare numbers; no invented recommendation. Built:
+  #ld-story (two sentences: kept and grown, at risk and its concentration, critical accounts with
+  nothing planned), six tiles in business words (Revenue we manage, Kept (GRR), Kept and grown
+  (NRR), Growth this year in euros, Revenue at risk, Renewals next 6 months with how many have an
+  owner's forecast: honest coverage until the forecast spec's steps 2 and 3 are built), then four
+  questions as <details class="fold"> (keeping and growing; where we could lose or win next; acting
+  in time; what's changing), each with one finding in its summary and the unchanged panels inside.
+  drawHead() writes all of it from HEAD, which drawCase, drawLeadership, drawExposure and
+  drawLeadGrowth fill as they draw: nothing worked out twice. Closed for the leader (role
+  "leader", or the laptop cockpit), open on a manager's page; a section the reader opens or closes
+  stays so across redraws. A bar's list opens in the section that was clicked (caseList moves
+  #cs-list-panel there). The tour opens a step's section. Words: "Data's rule" is "Engine's
+  estimate"; "Owners (1)" is "Owners' forecasts (1 of 290)", the coverage it always meant; the
+  fc note explains Act and Watch by meaning; "weekly replay of the flags" is "the weekly history";
+  "what the flags can't see" is "what we can't see". The page: 6,400 px to about 1,000. Tests:
+  site_test (story = the panels' GRR and NRR, the six tiles, four findings, closed for the leader,
+  open for a manager, no engine words, the list in the clicked section, no script error).
 - Readiness check before the public review (11 Dec 2026, Nikodem: "with some of these people
   you will only have one chance"). The live site walked as a first-time visitor: every tab of the
   leader's and a CSM's page, both tours, Ask AI signed out, About, search, desktop and a 375px
