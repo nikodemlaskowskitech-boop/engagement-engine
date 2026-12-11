@@ -106,7 +106,7 @@
       el("rect", { x: x0, y: by, width: w, height: ph ? 16 : RH - 12, rx: 3, fill: "var(--viz-measure)", opacity: tkStage && tkStage !== st.key ? 0.55 : 1 }, g);
       el("text", { x: x0 + w + 6, y: ty, class: "val" }, g).textContent = n[i];
       const share = i ? (ph ? `${pct(n[i], n[i - 1])}%` : `${pct(n[i], n[i - 1])}% of the stage above`) : "";
-      if (i === FUNNEL.length - 1) el("text", { x: W - 4, y: ty, "text-anchor": "end" }, g).textContent = ph ? `${share} · aim ${aim}` : `${share} · aim checked ${aim} of ${n[i]}`;
+      if (i === FUNNEL.length - 1) el("text", { x: W - 4, y: ty, "text-anchor": "end" }, g).textContent = ph ? share : `${share} · aim checked ${aim} of ${n[i]}`;   // phone: "aim 0" read as nothing (11 Dec 2026); the table below says it
       else if (share) el("text", { x: W - 4, y: ty, "text-anchor": "end" }, g).textContent = share;
       g.addEventListener("click", () => { tkStage = tkStage === st.key ? null : st.key; drawTasks(); });
       hover(g, `<b>${esc(st.label)}</b><br>${n[i]} tasks${i ? `, ${n[i - 1] - n[i]} stopped before this stage` : ""}<br>Click to list ${i ? "the ones that stopped before it" : "them all"}`);

@@ -100,14 +100,21 @@
     const J = (D.churn_signals || []).map((s) => ({ s, a: byId[s.account_id], r: ren[s.account_id],
         t: D.tasks.filter((x) => x.account_id === s.account_id && x.flag === "churn").sort((x, y) => (x.sent_on < y.sent_on ? -1 : 1))[0] }))
       .filter(({ s, a, r, t }) => a && a.tier !== "Self-service" && r && t && s.call_date && s.call_date >= s.signal_date
-              && s.days_to_call <= REACH(a.tier))
+              && s.call_date >= t.sent_on && s.days_to_call <= REACH(a.tier)
+              && (new Date(s.call_date) - new Date(t.sent_on < s.signal_date ? t.sent_on : s.signal_date)) / 864e5 <= REACH(a.tier))
       .sort((x, y) => (y.r.outcome === "renewed") - (x.r.outcome === "renewed") || (y.r.arr || 0) - (x.r.arr || 0))[0];
     const yr = (d) => fmt(d) + (d.slice(0, 4) !== D.as_of.slice(0, 4) ? " " + d.slice(0, 4) : "");
+    // 11 Dec 2026, readiness check: the task can be dated before the signal's own date (Yarrow Media:
+    // a task at Act on 11 Sept, the signal at Act from 13 Sept; the engine's two dates are on the
+    // tracker to reconcile). The story starts at the earlier one and counts the days from it, so it
+    // reads in order: signal, task, call.
+    const first = J && (J.t.sent_on < J.s.signal_date ? J.t.sent_on : J.s.signal_date);
+    const days = J && Math.round((new Date(J.s.call_date) - new Date(first)) / 864e5);
     const journey = J && [
-      ["Signal", `${fmt(J.s.signal_date)}: churn ${J.s.status}. ${J.s.reasons.split(";")[0]}`],
+      ["Signal", `${fmt(first)}: churn ${J.s.status}. ${J.s.reasons.split(";")[0]}`],
       ["Task", `${fmt(J.t.sent_on)}: to ${ownerName[J.t.routed_to] || J.t.routed_to}, "${J.t.action}"`],
       ["Action", `${fmt(J.s.call_date)}: ${J.s.via === "qbr" ? "a QBR" : "a call"} with the customer`],
-      ["Reached", `in ${J.s.days_to_call} day${J.s.days_to_call === 1 ? "" : "s"}, inside the ${REACH(J.a.tier)} days set for ${J.a.tier}`],
+      ["Reached", `in ${days} day${days === 1 ? "" : "s"}, inside the ${REACH(J.a.tier)} days set for ${J.a.tier}`],
       // the outcome is after the data ends (as-of), read looking back, like "Did it work?": said so,
       // or "renews in 104 days" on the page and "downsized" here read as a contradiction
       ["Renewal", `${yr(J.r.renewal_date)}, after the data ends: ${J.r.outcome}, ${money(J.r.arr)} to ${money(J.r.renewal_arr)}`],

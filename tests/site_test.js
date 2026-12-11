@@ -250,6 +250,10 @@ print(json.dumps(r))`;
     check(jr.map((t) => t.split(" ")[0]).join() === "Signal,Task,Action,Reached,Renewal,Measured"
           && js.call_date >= js.signal_date && jr2.outcome && jr.join(" ").includes(jr2.outcome),
       `...step 1 follows one account (${jAcc}) through six stages: called on or after its signal, with its real renewal outcome`, jr.join(" | "));
+    // 11 Dec 2026, readiness check: "Signal 13 Sept" above "Task 11 Sept" read as a task before its signal
+    const day = (line) => { const m = line.match(/(\d{1,2}) (Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)/); return m ? new Date(`${m[1]} ${m[2].slice(0, 3)} ${data.as_of.slice(0, 4)}`) : null; };
+    const [dS, dT, dA] = jr.slice(0, 3).map(day);
+    check(dS && dT && dA && dS <= dT && dT <= dA, "...in date order: the signal, then its task, then the call", jr.slice(0, 3).join(" | "));
     // the leader's four places (23 Nov 2026): one account, then Leadership three times (report up,
     // by team, the signals), Operational twice, Did it work?; each step lights up a visible part
     const seen = [];
@@ -326,6 +330,24 @@ print(json.dumps(r))`;
     await pw.goto(base + "index.html"); await pw.waitForTimeout(500);
     const wide = await pw.evaluate(() => document.documentElement.scrollWidth);
     check(await pw.isVisible("#doors") && wide <= 390, `phone: the doors fit, no side scroll (${wide} px)`);
+    // every tab of the public pages on a phone (11 Dec 2026, readiness check: Operational was 443px
+    // wide on a 375px screen; the laptop cockpit's check didn't see it, its content is shorter)
+    await pw.setViewportSize({ width: 375, height: 812 });
+    const sideways = [];
+    for (const f of fs.readdirSync(DIR).filter((n) => /^(leader|csm_[a-z]+)\.html$/.test(n)).slice(0, 2)) {
+      await pw.goto(base + f); await pw.waitForTimeout(500);
+      for (const t of await pw.$$("nav[role=tablist] [role=tab]")) {
+        await t.click(); await pw.waitForTimeout(200);
+        const w = await pw.evaluate(() => document.documentElement.scrollWidth);
+        if (w > 375) sideways.push(`${f} ${await t.textContent()}: ${w}px`);
+      }
+    }
+    check(!sideways.length, "phone, 375px: no tab of the leader's or a CSM's page scrolls sideways", sideways.join("; "));
+    // the rule itself, whatever the data: on live data the "Did a churn call help?" table, moved into
+    // Operational, stretched the grid; a view and its panels may shrink, so a wide table scrolls in its box
+    const shrink = await pw.evaluate(() => [...document.querySelectorAll(".wrap > .view")].every((v) => getComputedStyle(v).minWidth === "0px"
+      && [...v.children].every((c) => ["0px", "auto"].includes(getComputedStyle(c).minWidth) && (getComputedStyle(c).minWidth === "0px" || getComputedStyle(c).display === "none"))));
+    check(shrink, "...every view and its panels may shrink below their content (min-width 0), so a wide table scrolls inside its own box");
     await pw.close();
     // the managers' queues (21 Nov 2026, the leadership assessment, step 3): the leader gets one
     // line on where a manager is needed, a manager's page keeps the lists
