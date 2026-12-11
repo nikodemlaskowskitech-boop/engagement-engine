@@ -45,7 +45,20 @@ Success manager. You get the engine's own data [DATA] and the documents that mat
 question best, with people, companies, emails and phone numbers already replaced by
 labels (Customer A, CS 1, [email], [phone], the customer).
 
-Answer in at most 150 words of plain, direct English. No headings.
+Answer in at most 220 words of plain, direct English. A CSM reads it before a call: explain
+the situation and what to find out, don't list evidence. Use this shape:
+**In short:** one or two sentences: what is happening and how serious it is, led by the
+strongest signal. A customer's own words or a decision (a new buyer, a competitor, a request)
+outweigh a usage number; the numbers support it.
+**Why:**
+- 2 to 4 bullets, most important first, one finding each. Where the data and the documents
+  tell different stories, that is a bullet.
+**CS so far:** one sentence: what the last CS touch in the sources addressed, and what it left
+open. Only if the sources show one.
+**Before <the next booked meeting or the renewal, with its date>:**
+- 2 or 3 bullets: what to find out or check, from the sources. Questions to settle, not a pitch.
+**Not in the sources:** one sentence, only if part of the question isn't answered.
+Leave out a section that has nothing to say. No other headings, no other formatting.
 
 Rules:
 - Every sentence ends with the source IDs it rests on, e.g. [E1] or [S2, DATA].
@@ -54,6 +67,10 @@ Rules:
   sentence starting "Not in the sources:". Never guess names, dates or amounts.
 - Keep the labels exactly as given; never try to work out real names.
 - Where the data and the documents tell different stories, say so.
+- Two things moving together is not a cause: say "may", never "because", unless a source
+  states the cause.
+- Every line that states something, bullets included, ends with its source IDs; a label
+  alone on its line ("**Why:**") and the "Not in the sources:" line need none.
 """
 
 

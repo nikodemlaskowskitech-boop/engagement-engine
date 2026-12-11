@@ -95,6 +95,9 @@ check(any("changed" in p and first["id"] in p for p in problems), "a cited docum
 gone = [r for r in rows if (r["account_id"], r["id"]) != (acc, first["id"])]
 problems = ask_showcase.stale(saved, gone, export)
 check(any("gone" in p for p in problems), "a cited document removed", problems)
+check(saved.get("prompt") == ask_showcase.prompt_sha(), "the instructions' fingerprint is saved")
+old_prompt = dict(saved, prompt="0" * 16)
+check(any("instructions" in p for p in ask_showcase.stale(old_prompt, rows, export)), "ask.py's instructions changed since")
 other = copy.deepcopy(saved); other["answers"][0]["question"] = "Something else?"
 check(any("showcase" in p for p in ask_showcase.stale(other, rows, export)), "other questions than [ask] showcase")
 

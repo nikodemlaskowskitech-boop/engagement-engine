@@ -47,6 +47,12 @@ def doc_sha(row):
     return hashlib.sha256((row["title"] + "\n" + row["text"]).encode("utf-8")).hexdigest()[:16]
 
 
+def prompt_sha():
+    """The instructions the answers were written under (11 Dec 2026: a new answer shape made the
+    saved ones look unlike a live answer; now that shows as stale)."""
+    return hashlib.sha256(ask.SYSTEM_PROMPT.encode("utf-8")).hexdigest()[:16]
+
+
 def clean(checks):
     return not any(checks.get(k) for k in ("unknown_citations", "uncited_sentences", "unverified_numbers", "label_mixups"))
 
@@ -60,6 +66,8 @@ def stale(saved, rows, export):
     have = [(a["account_id"], a["question"]) for a in saved.get("answers", [])]
     if have != wanted:
         problems.append(f"the questions saved {have} aren't [ask] showcase {wanted}")
+    if saved.get("prompt") and saved["prompt"] != prompt_sha():
+        problems.append("ask.py's instructions changed since the answers were saved")
     for a in saved.get("answers", []):
         if a["account_id"] not in names:
             problems.append(f"{a['account_id']} is not in the engine's export")
@@ -94,7 +102,7 @@ def build(export, rows, client):
                         for s in r["sources"]]})
         print(f"  {account_id}: saved ({len(r['sources']) - 1} documents)")
     return {"saved": datetime.date.today().isoformat(), "as_of": export["as_of"], "model": llm.MODEL,
-            "answers": answers}
+            "prompt": prompt_sha(), "answers": answers}
 
 
 def load():

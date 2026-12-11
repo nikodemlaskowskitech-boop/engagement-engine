@@ -87,15 +87,18 @@
       host.innerHTML = `Signed in as <b title="${esc(askWho())}">${esc(askWho())}</b> · <button type="button" class="linkish" id="ask-status-out">Sign out</button>`;
       $("ask-status-out").addEventListener("click", askSignOut);
     } else {
-      host.innerHTML = `Have an invite? <button type="button" class="linkish" id="ask-status-go">Ask AI</button>`;
-      $("ask-status-go").addEventListener("click", () => askOpen());
+      // 11 Dec 2026: "Ask AI" here only switched tabs, below the fold: it looked broken. Someone
+      // with an invite wants to sign in, so the link signs in (back on the Ask tab afterwards).
+      host.innerHTML = `Have an invite? <button type="button" class="linkish" id="ask-status-go">Sign in to Ask AI</button>`;
+      $("ask-status-go").addEventListener("click", () => askSignIn(askGet("acct") || ""));
     }
   }
   // the Ask tab, on an account if one is given
   function askOpen(id) {
     if (id && byId[id]) askSet("acct", id);
     $("tl-back").hidden = true;
-    show("ask"); drawAskPanel(); window.scrollTo(0, 0);
+    show("ask"); drawAskPanel();
+    $("view-ask").scrollIntoView({ block: "start" });     // the tab's content, not the top of the page
   }
   function drawAskPanel() {
     const ASK = askConf(), host = $("ask-panel");
@@ -108,7 +111,10 @@
         `<p>For invited reviewers and the CS team: the admin makes each login, and a login sees one person's page. ${ASK.daily} questions a day each. Nothing you type is kept.</p>` +
         `<p><button class="small primary" id="ask-signin">Sign in to ask</button></p>` +
         `<p class="note">Your invitation email has your username and a temporary password; the first sign-in asks you to choose your own.</p>`;
-      host.innerHTML = (SHOW ? `<section id="ask-show" class="ask-show"></section>` : "") + x;
+      // the way in first, one line, so nobody has to scroll past the saved answers to find it
+      const top = SHOW ? `<p class="ask-way-in">Have an invite? <button class="small primary" id="ask-signin-top">Sign in to ask your own</button> <span class="note">or read ${plural(SHOW.answers.length, "saved answer")} below.</span></p>` : "";
+      host.innerHTML = top + (SHOW ? `<section id="ask-show" class="ask-show"></section>` : "") + x;
+      if (SHOW) $("ask-signin-top").addEventListener("click", () => askSignIn(askGet("acct") || ""));
       $("ask-signin").addEventListener("click", () => askSignIn(askGet("acct") || ""));
       if (SHOW) drawShowcase(0);
       return;
@@ -140,6 +146,21 @@
   // answers saved by ask_showcase.py, through the same steps as a live question, shown to anyone
   // signed out. Labelled as saved, with the date; the account's numbers beside each are the page's
   // own, today's. Text only through esc(): an answer is the model's words.
+  // An answer's shape (11 Dec 2026, Nikodem: "findings put together rather than actionable
+  // structured findings"): ask.py asks for "**In short:**" and the other bold labels, and "- "
+  // bullets. Escaped first, then only those two marks become HTML: the model's words stay text.
+  function askFormat(text) {
+    const html = [], items = [];
+    const flush = () => { if (items.length) html.push(`<ul>${items.splice(0).map((i) => `<li>${i}</li>`).join("")}</ul>`); };
+    for (const raw of String(text || "").split(/\n+/)) {
+      const line = esc(raw.trim()).replace(/^\*\*([^*]{1,60}?:)\*\*/, "<b>$1</b>");
+      if (!line) continue;
+      if (/^[-•] /.test(line)) { items.push(line.slice(2)); continue; }
+      flush(); html.push(`<p>${line}</p>`);
+    }
+    flush();
+    return html.join("");
+  }
   function askShowcase() {
     const S = PAGE && PAGE.ask_showcase;
     return S && (S.answers || []).length ? S : null;
@@ -159,7 +180,7 @@
       `<div class="chips" role="group" aria-label="Saved questions">` +
       S.answers.map((x, k) => `<button type="button" class="small ask-show-q" data-k="${k}" aria-pressed="${k === i}">${esc(x.account_name)}: ${esc(x.question)}</button>`).join("") + `</div>` +
       `<p class="ask-show-head"><b>${esc(a.account_name)}</b>${facts ? ` <span class="note">${esc(facts)}</span>` : ""}<br>“${esc(a.question)}”</p>` +
-      `<div class="ask-answer"><p>${esc(a.answer).replace(/\n+/g, "</p><p>")}</p></div>` +
+      `<div class="ask-answer">${askFormat(a.answer)}</div>` +
       `<p class="note"><b>Sources:</b> ` + a.sources.map((s) => `[${esc(s.id)}] ${esc(s.title)}${s.date ? ` (${fmtFull(s.date)})` : ""}`).join(" · ") + `</p>` +
       `<p class="note">Checked when saved: every sentence cites a source; every number traces back to one. Data as of ${fmtFull(S.as_of)}` +
       (S.as_of !== D.as_of ? `; the numbers beside it are today's (${fmtFull(D.as_of)}).` : ".") + `</p>` +
@@ -202,7 +223,7 @@
       ...(c.unverified_numbers || []).length ? [`numbers found in no source: ${c.unverified_numbers.join(", ")}`] : [],
       ...(c.uncited_sentences || []).length ? [`${plural(c.uncited_sentences.length, "sentence")} without a source`] : [],
       ...(c.label_mixups || []).length ? [`a person's label used for the account`] : []];
-    out.innerHTML = `<div class="ask-answer"><p>${esc(j.answer || "").replace(/\n+/g, "</p><p>")}</p></div>` +
+    out.innerHTML = `<div class="ask-answer">${askFormat(j.answer)}</div>` +
       `<p class="note"><b>Sources:</b> ` + (j.sources || []).map((s) => `[${esc(s.id)}] ${esc(s.title)}${s.date ? ` (${fmtFull(s.date)})` : ""}`).join(" · ") + `</p>` +
       (issues.length ? `<p class="note bad"><b>Unverified, check before relying on it:</b> ${esc(issues.join("; "))}.</p>`
                      : `<p class="note">Every sentence cites a source; every number traces back to one.</p>`) +

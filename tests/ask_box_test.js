@@ -84,10 +84,16 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
   await p.goto(site + "csm_anna.html"); await p.waitForTimeout(400);
   const tabs = await p.$$eval("nav[role=tablist] [role=tab]", (bs) => bs.map((b) => b.id));
   check(tabs[1] === "tab-ask" && (await p.textContent("#tab-ask")) === "Ask AI", "an \"Ask AI\" tab, second in the bar", tabs.join(", "));
-  check(await p.isVisible("#ask-status") && (await p.textContent("#ask-status")).includes("Have an invite?"),
-        "at the top of every tab: \"Have an invite? Ask AI\"", await p.textContent("#ask-status"));
-  await p.click("#ask-status-go"); await p.waitForTimeout(200);
-  check(await p.isVisible("#view-ask") && await p.isVisible("#ask-signin"), "...which opens the Ask tab, with Sign in to ask");
+  check(await p.isVisible("#ask-status") && (await p.textContent("#ask-status")).includes("Have an invite? Sign in to Ask AI"),
+        "at the top of every tab: \"Have an invite? Sign in to Ask AI\"", await p.textContent("#ask-status"));
+  // 11 Dec 2026: the link only switched tabs, below the fold, and looked broken. It signs in now.
+  await p.click("#ask-status-go"); await p.waitForTimeout(1400);
+  check(authorize !== null && await p.isVisible("#view-ask") && (await p.textContent("#ask-status")).includes("Signed in as"),
+        "...which signs in straight away, and lands on the Ask tab");
+  await p.click("#ask-status-out"); await p.waitForTimeout(200);
+  authorize = null; tokenBody = null;
+  await p.click("#tab-ask"); await p.waitForTimeout(200);
+  check(await p.isVisible("#ask-signin"), "the Ask tab itself: Sign in to ask");
   await p.click("#tab-timeline");
   await p.evaluate((id) => { const s = document.getElementById("tl-account"); s.value = id; s.dispatchEvent(new Event("change")); }, ACC);
   await p.waitForTimeout(300);
@@ -176,7 +182,7 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     const fixture = path.join(dir, "showcase.json");
     fs.writeFileSync(fixture, JSON.stringify({ saved: "2026-12-08", as_of: "2026-09-30", model: "stand-in", answers: [
       { account_id: shown[0].account_id, account_name: shown[0].account_name, question: "What is the biggest risk before renewal?",
-        answer: "A budget cut <img src=x onerror=window.pwned=1> [E1].", checks: {},
+        answer: "**In short:** A budget cut <img src=x onerror=window.pwned=1> [E1].\n- Finance froze new tools [E1].\n- Usage fell [DATA].\n**Check next:** ask who signs off [E1].", checks: {},
         sources: [{ id: "DATA", title: "the engine's own data" }, { id: "E1", title: "Email: Spend review", date: "2026-09-12", sha: "0123456789abcdef" }] },
       { account_id: shown[1].account_id, account_name: shown[1].account_name, question: "Is there a growth opportunity?",
         answer: "Not in the sources: nothing about growth [DATA].", checks: {}, sources: [{ id: "DATA", title: "the engine's own data" }] }] }));
@@ -191,6 +197,11 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     const order = await q.evaluate(() => [...document.querySelectorAll("#ask-panel > section, #ask-panel > h2")].map((e) => e.id || e.textContent));
     check(order[0] === "ask-show" && order[1] === "Ask your own (invite only)", "the answers first, then how to ask your own", order.join(" | "));
     check(await q.isVisible("#ask-signin"), "...and Sign in to ask is still there");
+    check(await q.evaluate(() => { const f = document.getElementById("ask-panel").firstElementChild; return f.classList.contains("ask-way-in") && !!f.querySelector("#ask-signin-top"); }),
+          "the way in comes first, above the saved answers (11 Dec 2026: nobody scrolls to find it)");
+    check(await q.evaluate(() => [...document.querySelectorAll("#ask-show .ask-answer li")].length === 2
+          && [...document.querySelectorAll("#ask-show .ask-answer b")].map((b) => b.textContent).join("|") === "In short:|Check next:"),
+          "the answer's shape is drawn: bold labels, real bullets");
     check(txt.includes(shown[0].account_name) && txt.includes("ARR ") && txt.includes(shown[0].tier), "the account's numbers beside the answer, from the page");
     check(!/\bqbr QBR|\b(churn|expansion|growth) [A-Z]/.test(txt), "flags read as words (\"Expansion Act\", \"QBR coming up\")", txt.match(/ARR [^“]*/));
     check(!/s's /.test(txt), "a name ending in s takes s' (Nettle Foods' page)");

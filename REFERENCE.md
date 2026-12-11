@@ -785,6 +785,27 @@ Read a file's entry before changing that file, and update the entry in the same 
   folder, no raw document. tests/ask_lambda_test.py: 19 checks with a bucket in memory.
   30 Nov 2026: a login on the admin's blocked list ([ask] blocked_key) is refused first, before
   the token runs out (2 more checks).
+- Ask AI, an answer's shape and the way in (11 Dec 2026). Nikodem, on a live answer: "relevant
+  but lacks readability... findings put together rather than actionable structured findings".
+  An outside model reviewed the same answer with no context. Its points: lead with the threat
+  (a new buyer preferring a competitor) and let the numbers support it; say what the last CS
+  touch addressed and left open; turn it into what to settle before the QBR; never turn two
+  numbers moving together into a cause. Its own rewrite called the account "Act" (the flag's
+  status), a reminder of why the model only writes up sourced facts. ask.SYSTEM_PROMPT now asks
+  for, in 220 words at most: **In short:**, **Why:** (2-4 bullets, a data-vs-documents
+  disagreement among them), **CS so far:**, **Before <the next meeting or the renewal, dated>:**
+  (2-3 things to find out, not a pitch), **Not in the sources:**. Empty sections are left out;
+  "may", never "because", without a stated cause. handover.check() is unchanged: a label alone
+  on its line is short enough to need no source. The page (ask_box.js askFormat) escapes first,
+  then turns only the bold labels and "- " bullets into HTML. The way in: the header link read
+  "Have an invite? Ask AI" and only switched tabs, below the fold, so it looked broken. It reads
+  "Sign in to Ask AI" and signs in, landing on the Ask tab. The tab opens with a one-line way in
+  above the saved answers, and askOpen() scrolls to the tab rather than the page's top. The
+  showcase file now keeps a fingerprint of the instructions (ask_showcase.prompt_sha): a later
+  change shows it as stale (the first file predates it: re-saved by hand this time).
+  Revoke while signed in, tested live the same day: +reviewer3 asked one question and got an
+  answer; the login was revoked on the admin page, and the next question, with the same
+  still-valid token, got "This login has been switched off." (the blocked list, ARCHITECTURE M).
 - `ask_showcase.py` (8 Dec 2026, Nikodem: "a feature presentation" of Ask AI for every visitor,
   not only the invited): three real answers saved for the Ask tab, [ask] showcase (Nettle Foods,
   the biggest risk before renewal; Juniper Software, what they complained about most; Vantage
