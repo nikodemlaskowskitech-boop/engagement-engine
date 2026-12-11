@@ -102,6 +102,19 @@ check(len(gen_r["sources"]) > 1 and ask.NEWEST in gen_r["sent"], "the same in th
       [s["id"] for s in gen_r["sources"]])
 check(ask.NEWEST not in r["sent"], "a question that matches: no such note")
 
+# the answer's shape (11 Dec 2026: "findings put together rather than actionable"; an outside
+# review: lead with the threat, say what CS did and left open, what to find out before the
+# meeting, no cause from two numbers moving together)
+for label in ("**In short:**", "**Why:**", "**CS so far:**", "**Before ", "**Not in the sources:**", 'say "may", never "because"'):
+    check(label in ask.SYSTEM_PROMPT, f"the instructions ask for {label}")
+shaped = ("**In short:** A new buyer prefers another tool and wants a demo before renewal [E2].\n**Why:**\n"
+          "- They asked for a competitor's demo before renewal [E2].\n- Weekly active users fell [DATA].\n"
+          "**CS so far:** CS 1 offered an add-on demo and left the usage drop open [E3].\n"
+          "**Before the renewal on 2027-01-16:**\n- What would they need to see to stay [E2]?\n"
+          "**Not in the sources:** what the ticket says.")
+c = handover.check(shaped, "2027-01-16", {"E2", "E3", "DATA"})
+check(not c["uncited_sentences"] and not c["unknown_citations"], "an answer in that shape passes the checks (a label alone on its line needs no source)", c)
+
 print("\nThe answer")
 first = r["asked"].split(" unhappy")[0].replace("Is ", "")       # the label the question got, e.g. Customer C
 model = StandIn(f"{first} disputes the overage invoice of 7,640 EUR [E1, E2]. They also asked about 999 seats [E9].")
