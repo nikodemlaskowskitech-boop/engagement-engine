@@ -90,7 +90,7 @@ Docs-only PRs need none.
 | roles, routing, money or the segment bar; before a demo, after a regenerate | `node tests/scenarios_test.js` (about two minutes; results go to the acceptance page) |
 | `handover.py`, `stories/` | `tests/handover_test.py`, `tests/leak_check_test.py`, `tests/contacts_test.py`, `tests/redaction_fixes_test.py`, `tests/handover_cache_test.py` |
 | `llm.py`, `brief.py`, `handover.py` | `tests/ai_spend_test.py` |
-| `ask.py`, [ask], or the redaction or search it uses | `tests/ask_test.py` (stand-in model, no key) |
+| `ask.py`, [ask], or the redaction or search it uses | `tests/ask_test.py` (stand-in model, no key), `tests/injection_test.py` (a planted ticket; `--live` on the laptop: the real model) |
 | `ask_showcase.py`, [ask] showcase, its saved file, or anything that changes the redacted documents | `tests/ask_showcase_test.py` (stale = FAIL: Nikodem runs `python ask_showcase.py`), plus the cockpit row |
 | `ai_cost.py`, [ask] cost_demo_sizes | `tests/ai_cost_test.py` (no model, no key) |
 | `embed.py`, [embed], `search.py`'s meaning or hybrid | `tests/embed_test.py` (stand-in, no AWS), `tests/search_test.py` (its meaning section runs on the laptop after `python embed.py`), `tests/ai_spend_test.py` |

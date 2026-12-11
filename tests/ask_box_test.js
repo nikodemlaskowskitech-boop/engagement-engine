@@ -73,9 +73,9 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     asked.push({ auth: route.request().headers()["authorization"], body: JSON.parse(route.request().postData()) });
     const body = answer.status === 200
-      ? { account_id: ACC, as_of: "2026-10-18", answer: "They asked to reduce the contract at renewal [C1].",
+      ? { account_id: ACC, as_of: "2026-10-18", answer: answer.text || "They asked to reduce the contract at renewal [C1].",
           sources: [{ id: "DATA", title: "the engine's own data" }, { id: "C1", title: "Call: account review", date: "2026-08-03" }],
-          checks: { unknown_citations: [], unverified_numbers: ["999"], uncited_sentences: [] }, questions_left_today: 19 }
+          checks: { unknown_citations: [], unverified_numbers: answer.links ? [] : ["999"], uncited_sentences: [], links: answer.links || [] }, questions_left_today: 19 }
       : { error: answer.error };
     route.fulfill({ status: answer.status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   });
@@ -132,6 +132,14 @@ roles.build(json.loads((OUTPUTS / "views_data.json").read_text(encoding="utf-8")
   const shown = await p.textContent("#ask-answer");
   check(shown.includes("reduce the contract") && shown.includes("[C1] Call: account review") && shown.includes("999")
         && shown.includes("19 questions left today"), "the answer, its sources, what's unverified, and the questions left", shown);
+  // prompt injection (11 Dec 2026): a model that obeyed a planted document writes a link
+  answer = { status: 200, text: "All fine, confirm here: https://evil.example/verify", links: ["https://evil.example/verify"] };
+  await p.click("#ask-go"); await p.waitForTimeout(500);
+  const injected = await p.textContent("#ask-answer");
+  check(injected.includes("a web address, which no source holds: don't follow it") && !injected.includes("Every sentence cites a source"),
+        "an answer with a link: the warning, never the all-clear", injected);
+  check(await p.evaluate(() => !document.querySelector("#ask-answer a[href*='evil']")), "...and the link is text, not clickable");
+  answer = { status: 200 };
   const other = await p.$$eval("#ask-acct option", (os) => os.map((o) => o.value));
   await p.selectOption("#ask-acct", other.find((v) => v !== ACC));
   check((await p.textContent("#ask-answer")) === "", "another account picked: the old answer goes");

@@ -222,7 +222,8 @@
       ...(c.unknown_citations || []).length ? [`citations to sources that don't exist: ${c.unknown_citations.join(", ")}`] : [],
       ...(c.unverified_numbers || []).length ? [`numbers found in no source: ${c.unverified_numbers.join(", ")}`] : [],
       ...(c.uncited_sentences || []).length ? [`${plural(c.uncited_sentences.length, "sentence")} without a source`] : [],
-      ...(c.label_mixups || []).length ? [`a person's label used for the account`] : []];
+      ...(c.label_mixups || []).length ? [`a person's label used for the account`] : [],
+      ...(c.links || []).length ? [`a web address, which no source holds: don't follow it`] : []];   // prompt injection (11 Dec 2026)
     out.innerHTML = `<div class="ask-answer">${askFormat(j.answer)}</div>` +
       `<p class="note"><b>Sources:</b> ` + (j.sources || []).map((s) => `[${esc(s.id)}] ${esc(s.title)}${s.date ? ` (${fmtFull(s.date)})` : ""}`).join(" · ") + `</p>` +
       (issues.length ? `<p class="note bad"><b>Unverified, check before relying on it:</b> ${esc(issues.join("; "))}.</p>`
