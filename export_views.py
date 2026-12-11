@@ -277,6 +277,8 @@ export = {
                  "data_owner_names": SETTINGS["data_quality"].get("owner_names", {}),   # data engineering, ...
                  "cs_cost_per_head": SETTINGS["money"].get("cs_cost_per_head", 0),
                  "forecast_gap_share": SETTINGS["money"]["forecast_gap_share"],
+                 "forecast_due_days": SETTINGS["money"]["forecast_due_days"],      # the forecast spec, step 2
+                 "forecast_max_share": SETTINGS["money"]["forecast_max_share"],
                  "open_no_flags_up_to": SETTINGS["cockpit"].get("open_no_flags_up_to", 15)},
 }
 export["slack_cards"] = slack_cards(con, export)     # the preview of each open task's Slack card

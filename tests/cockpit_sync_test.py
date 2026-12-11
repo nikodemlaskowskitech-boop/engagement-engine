@@ -186,5 +186,21 @@ check(len(ev) == 1 and ev[0]["event_name"] == "commitment_closed" and ev[0]["pro
       and ev[0]["properties"]["status"] == "kept", "closing it: commitment_closed, naming the commitment, kept", ev)
 check(not run([{**CLO, "result": "forgotten"}])[0] and not run([{**CLO, "key": "a b; drop"}])[0], "an unknown result or a malformed id: refused")
 
+print("\nThe forecast form since 11 Dec 2026: an amount, how sure, why; the outcome follows from the amount")
+NEW = {"kind": "forecast", "account_id": "acc_024", "amount": 234400, "confidence": "probable", "call": "churn",
+       "reason": "Sponsor confirmed", "by": "csm_mia", "role": "owner", "as_of": AS_OF, "decided_at": AT}
+ev = run([NEW])[0]
+check(len(ev) == 1 and ev[0]["properties"]["status"] == "renew" and ev[0]["properties"]["confidence"] == "probable"
+      and ev[0]["properties"]["amount"] == 234400, "today's ARR means renew, whatever 'call' the page sent (never trusted)", ev)
+for amount, call in ((0, "churn"), (100000, "downsize"), (300000, "expand")):
+    e = run([{**NEW, "amount": amount}])[0]
+    check(len(e) == 1 and e[0]["properties"]["status"] == call, f"{amount:,} against 234,400 ARR means {call}", e)
+for label, bad in (("an unknown 'how sure'", {**NEW, "confidence": "certain"}),
+                   ("no amount", {**NEW, "amount": None}), ("a negative amount", {**NEW, "amount": -1}),
+                   ("an amount past the cap (a typo)", {**NEW, "amount": 234400 * cs.MAX_SHARE + 1}),
+                   ("an amount that's text", {**NEW, "amount": "200000"}), ("no reason", {**NEW, "reason": ""})):
+    check(not run([bad])[0], f"refused: {label}")
+check(len(run([REAL[0]])[0]) == 1, "a forecast saved before 11 Dec 2026 (no 'how sure') still goes through")
+
 print("\nFAILED" if failed else "\nOK")
 sys.exit(1 if failed else 0)

@@ -12,9 +12,13 @@ the same way Slack clicks are written:
                       status = the task's status, manager = who decided
   handback_approved   the same event Slack's "Approve hand-back" writes
   forecast_set        a CSM's or manager's renewal forecast for an account:
-                      status = renew | downsize | churn, amount = the value
-                      they expect at renewal, note = their reason,
-                      owner_id = who, outcome = their role (owner | manager)
+                      amount = the value they expect at renewal, confidence =
+                      how sure ([work] forecast_confidence), status = the outcome
+                      that amount means (renew | downsize | churn | expand, worked
+                      out here, never taken from the page), note = their reason,
+                      owner_id = who, outcome = their role (owner | manager).
+                      Saved before 11 Dec 2026: status picked, amount only
+                      for a downsize, no confidence (still read)
   next_step_set       the next step an owner or manager planned ("action
                       planned"): status = call | qbr | email | internal,
                       due = its date, note, owner_id = who, outcome = role
@@ -60,14 +64,14 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from settings import SETTINGS, TASK_FLAGS
+from settings import SETTINGS, TASK_FLAGS, forecast_call
 
 DATA = Path(__file__).resolve().parent / "data"
 SOURCE = DATA / "cockpit_decisions.json"
 TARGET = DATA / "engagement" / "cockpit.jsonl"
 MAX_TEXT = SETTINGS.get("cockpit", {}).get("max_text", 200)
 
-CALLS = {"renew", "downsize", "churn"}                  # a renewal forecast
+CALLS = {"renew", "downsize", "churn"}                  # a renewal forecast saved before 11 Dec 2026
 STEP_TYPES = {"call", "qbr", "email", "internal"}       # a next step (the page's STEP_TYPES)
 ROLES = {"owner", "manager"}
 FLAGS = set(TASK_FLAGS)                                  # the task flags (settings.toml [work])
@@ -78,11 +82,13 @@ AIMS = set(WORK.get("intended_outcomes", {}))           # what a next step shoul
 RESULTS = set(WORK.get("outcome_results", {}))          # did it
 SOURCES = set(WORK.get("commitment_sources", {}))       # where a promise was made
 ENDINGS = set(WORK.get("commitment_results", {}))       # how it ended
+SURE = set(WORK.get("forecast_confidence", {}))          # how sure (since 11 Dec 2026: amount + how sure + why)
+MAX_SHARE = SETTINGS["money"].get("forecast_max_share", 3)
 DOC_ID = re.compile(r"^[SEC]\d{1,4}$")                  # a document's id in the research (E2, C1, S3)
 KEY = re.compile(r"^[\w~.:-]{1,120}$")                   # a commitment's id: an event id
 TEXT_FIELDS = ("kind", "account_id", "role", "by", "manager", "to_owner", "from_owner", "call", "type",
                "due", "decided_at", "flag", "status", "reason", "note", "as_of", "decided_by", "intended", "result",
-               "what", "source", "doc", "key")
+               "what", "source", "doc", "key", "confidence")
 KINDS = {"assign", "handback", "forecast", "next_step", "handover_confirm", "decline", "outcome_check",
          "commitment", "commitment_close"}   # handover_confirm: the page's own
 ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
@@ -166,6 +172,16 @@ def problem(d, accounts, team, kinds=None):
     if kind == "handover_confirm":
         # shown by the page itself, nothing to apply; checked anyway so a confirm written straight
         # to the database by someone else is listed as refused (review 6 Nov 2026)
+        return None
+    if kind == "forecast" and d.get("confidence") is not None:
+        # the form since 11 Dec 2026: an amount, how sure, why; the outcome follows from the amount
+        if d["confidence"] not in SURE:
+            return f"unknown confidence {str(d['confidence'])[:30]!r}"
+        amount = d.get("amount")
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not 0 <= amount <= MAX_SHARE * acc["arr"]:
+            return f"the amount must be a number between 0 and {MAX_SHARE} x today's ARR"
+        if not clean(d.get("reason")):
+            return "no reason"
         return None
     if kind == "forecast":
         if d.get("call") not in CALLS:
@@ -311,10 +327,12 @@ def build(decisions, as_of, run_date, accounts, team, kinds=None):
             "user_id": None,
             "properties": {"owner_id": d["by"], "topic": "next_step" if plan else "renewal_forecast",
                            "outcome": d["role"], "note": clean(d.get("note") if plan else d.get("reason")),
-                           "slack_user": None, "status": d["type"] if plan else d["call"],
+                           "slack_user": None, "status": d["type"] if plan else (forecast_call(d["amount"], accounts[d["account_id"]]["arr"])
+                                                                         if d.get("confidence") is not None else d["call"]),
                            "manager": None, "amount": None if plan else d.get("amount"),
                            "due": d["due"] if plan else None,
-                           "intended": d.get("intended") if plan else None},
+                           "intended": d.get("intended") if plan else None,
+                           "confidence": None if plan else d.get("confidence")},
             "context": {"source": "cockpit"},
         })
     return events, skipped, stale
@@ -368,7 +386,8 @@ def main():
             continue
         if e["event_name"] == "forecast_set":
             amount = f" {p['amount']:,.0f}" if p["amount"] is not None else ""
-            print(f"  {e['account_id']}  forecast   {p['status']}{amount}  (by {p['owner_id']}, {p['outcome']})")
+            sure = f" {p['confidence']}" if p.get("confidence") else ""
+            print(f"  {e['account_id']}  forecast   {p['status']}{amount}{sure}  (by {p['owner_id']}, {p['outcome']})")
             continue
         if e["event_name"] == "recommendation_declined":
             print(f"  {e['account_id']}  declined   {p['topic']} {p['status']}: {p['outcome']}"

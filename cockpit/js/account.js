@@ -461,7 +461,7 @@
       : '<li><span></span><span class="muted">Nothing on record in the last 90 days.</span></li>';
     const b = $("tl-done-all"); if (b) b.addEventListener("click", () => { sumAll = !sumAll; drawSummary(id); });
     // coming up: the plan, a booked QBR, the renewal and the forecast for it
-    const p = planOf(a), fc = (forecasts[id] || []).slice(-1)[0], up = [];
+    const p = planOf(a), fc = fcNow(a), up = [];
     if (p) up.push({ date: p.due, what: `${p.kind === "step" ? "Next step" : "Next step (from the CRM)"}: ${p.type}`, who: p.note || "", overdue: (planStatus(a, p) || {}).overdue });
     if (a.next_qbr_date && a.next_qbr_date > D.as_of && !(p && p.kind === "crm")) up.push({ date: a.next_qbr_date, what: "QBR booked", who: "in the CRM" });
     up.push({ date: a.renewal_date, what: `Renewal: ${money(a.arr)}`, who: fc ? `Forecast: ${callText(fc)}` : dataRisk(a) ? `Data: ${money(dataRisk(a))} at risk` : "No forecast yet" });
@@ -582,38 +582,50 @@
     const a = byId[id], host = $("tl-forecast"); if (!a) return;
     if (a.tier === "Self-service") { host.innerHTML = ""; return; }   // no owner to forecast it
     const ch = a.flags.find((f) => f.flag === "churn"), ex = a.flags.find((f) => f.flag === "expansion");
-    const hist = forecasts[id] || [], last = hist[hist.length - 1];
+    const hist = forecasts[id] || [], last = fcNow(a);
     let h = `<h3>Renewal forecast</h3><p>Data: ${ch ? `<b>${money(valueOf(ch))} at risk</b> of ${money(a.arr)} <small>(${esc(ch.value_basis || "")})</small>` : `no churn risk, ${money(a.arr)} renewing`}` +
       (ex && valueOf(ex) ? ` · ${money(valueOf(ex))} upside` : "") + "</p>";
+    // due [money] forecast_due_days before the renewal, flagged or not (the forecast spec, step 2)
+    const due = fcDue(a), left = due == null ? null : Math.round(due - FC_TODAY), dueText = due == null ? "" : fmt(isoOf(due)) + " " + isoOf(due).slice(0, 4);   // drawn before fmtFull exists
     if (last) {
       h += `<p><b>${esc(callText(last))}</b> · ${last.role === "manager" ? esc(managerName(last.by)) + " (manager override)" : esc(ownerName[last.by] || last.by)}, ${whenText(last.decided_at)}<br><small>${esc(last.reason || "")}</small></p>`;
       const g = forecastGap(a, last);
       if (g) h += `<p class="gap">${g.mine > g.data ? "The person sees more risk than the data" : "The data sees more risk than the person"}: ${money(g.mine)} expected lost vs. ${money(g.data)} at risk.</p>`;
-    } else h += `<p class="muted">No forecast from the owner yet.</p>`;
+    } else h += `<p class="${left != null && left < 0 ? "bad" : "muted"}" id="fc-due">No forecast for this renewal yet` +
+      (left == null ? "." : left < 0 ? `: due ${FC_DUE} days before it, on ${dueText}, overdue by ${plural(-left, "day")}.` :
+        `; due ${FC_DUE} days before it, by ${dueText}${left <= 30 ? ` (in ${plural(left, "day")})` : ""}.`) + "</p>";
     const who = forecastRole(a);
     if (dbState !== "ready") h += `<p class="note">Forecasts are recorded in the published cockpit.</p>`;
     else if (!who) h += actAsHtml(a, "record a forecast");
-    else h += `<div class="fc-form"><select id="fc-call" aria-label="Forecast">${Object.entries(CALLS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>` +
-      `<label id="fc-amt" hidden>to ${esc(CUR.trim())} <input id="fc-amount" type="number" min="0" step="1000" inputmode="numeric"></label>` +
-      `<input id="fc-reason" type="text" maxlength="200" placeholder="Reason (required)" aria-label="Reason">` +
-      `<button class="small primary" id="fc-save">Save${who.role === "manager" ? " as manager" : ""}</button></div><p class="note" id="fc-msg" role="alert"></p>`;
-    if (hist.length > 1) h += `<ul class="fc-hist">` + hist.slice(0, -1).reverse().slice(0, 4).map((f) =>
-      `<li>${whenText(f.decided_at)} · ${esc(f.role === "manager" ? managerName(f.by) + " (manager)" : ownerName[f.by] || f.by)}: ${esc(callText(f))}${f.reason ? " · " + esc(f.reason) : ""}</li>`).join("") +
+    else h += `<div class="fc-form"><label>What will renew <input id="fc-amount" type="number" min="0" step="1000" inputmode="numeric" placeholder="today ${esc(money(a.arr))}" aria-label="What will renew, in ${esc(CUR.trim())}"></label>` +
+      `<select id="fc-sure" aria-label="How sure"><option value="">How sure?</option>${Object.entries(SURE).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>` +
+      `<input id="fc-reason" type="text" maxlength="200" placeholder="Why (required)" aria-label="Why">` +
+      `<button class="small primary" id="fc-save">Save${who.role === "manager" ? " as manager" : ""}</button></div>` +
+      `<p class="note" id="fc-means"></p><p class="note" id="fc-msg" role="alert"></p>`;
+    if (hist.length > 1 || (hist.length && hist[hist.length - 1] !== last)) h += `<ul class="fc-hist">` + hist.filter((f) => f !== last).reverse().slice(0, 4).map((f) =>
+      `<li>${whenText(f.decided_at)} · ${esc(f.role === "manager" ? managerName(f.by) + " (manager)" : ownerName[f.by] || f.by)}: ${esc(callText(f))}${f.reason ? " · " + esc(f.reason) : ""}` +
+      `${String(f.decided_at).slice(0, 10) < String(a.contract_start || "") ? " <small>(the last renewal)</small>" : ""}</li>`).join("") +
       (hist.length > 5 ? `<li>and ${hist.length - 5} earlier</li>` : "") + "</ul>";
     host.innerHTML = h;
     if (!who || dbState !== "ready") return;
-    const call = $("fc-call"), amt = $("fc-amount");
-    call.addEventListener("change", () => { $("fc-amt").hidden = call.value !== "downsize"; });
+    const amt = $("fc-amount"), sure = $("fc-sure"), max = (D.settings.forecast_max_share ?? 3) * a.arr;
+    // the outcome, worked out as they type: never picked
+    const means = () => { const v = amt.value === "" ? null : Number(amt.value);
+      $("fc-means").textContent = v == null || isNaN(v) ? "" : (() => { const c = callOf(v, a.arr);
+        return c === "churn" ? "Means: churn, all of today's ARR lost." : c === "renew" ? "Means: renews as it is." :
+          c === "downsize" ? `Means: a downsize, ${money(a.arr - v)} less than today.` : `Means: an expansion, ${money(v - a.arr)} more than today.`; })(); };
+    amt.addEventListener("input", means);
     $("fc-save").addEventListener("click", async () => {
-      const reason = $("fc-reason").value.trim(), amount = call.value === "downsize" ? Number(amt.value) : null;
+      const reason = $("fc-reason").value.trim(), amount = amt.value === "" ? NaN : Number(amt.value);
       const msg = (t) => { $("fc-msg").textContent = t; };
+      if (!(amount >= 0 && amount <= max)) return msg(`Enter what will renew: an amount between 0 and ${money(max)}.`);
+      if (!sure.value) return msg("Say how sure you are: probable, best case or at risk.");
       if (!reason) return msg("Add a reason: it's what a manager reads in the forecast call.");
-      if (call.value === "downsize" && !(amount > 0 && amount < a.arr)) return msg(`A downsize is between 0 and today's ARR (${money(a.arr)}).`);
       $("fc-save").disabled = true;
       const at = new Date().toISOString();
       try {
         await db.collection("decisions").doc(`forecast~${id}~${at.replace(/[^0-9]/g, "")}`).set({
-          kind: "forecast", account_id: id, call: call.value, amount, reason, by: who.by, role: who.role,
+          kind: "forecast", account_id: id, call: callOf(amount, a.arr), amount, confidence: sure.value, reason, by: who.by, role: who.role,
           data_at_risk: dataRisk(a), as_of: D.as_of, decided_at: at, decided_by: me });
       } catch (e) {
         $("fc-save").disabled = false;

@@ -47,7 +47,10 @@ async function open(browser, opts = {}) {
   await page.goto(PAGE + (opts.hash || "")); await page.waitForTimeout(700);
   page.errors = errors; return page;
 }
-const tab = async (p, t) => { await p.click("#tab-" + t); await p.waitForTimeout(150); };
+// Leadership opens on its first screen with its sections folded (11 Dec 2026, site_test checks that):
+// these tests check what is inside them, so they open them all
+const tab = async (p, t) => { await p.click("#tab-" + t); await p.waitForTimeout(150);
+  if (t === "lead") await p.$$eval("#view-lead details.fold", (ds) => ds.forEach((d) => { d.open = true; d.dataset.touched = "1"; })); };
 const seg = async (p, values) => { await p.click("#seg-reset").catch(() => {});
   // on a phone the filters fold behind one button: a person taps it first
   if (await p.isVisible("#seg-toggle") && !(await p.$eval("#segbar", (b) => b.classList.contains("open")))) await p.click("#seg-toggle");
@@ -91,13 +94,14 @@ const due = (days) => new Date(Date.parse(D.as_of) + days * 864e5).toISOString()
   });
   await run("s04", async () => {
     const p = await open(browser, { db: true }); await seg(p, { owner: "csm_mia" }); await goTo(p, target.account_id);
+    await p.fill("#fc-amount", String(target.arr)); await p.selectOption("#fc-sure", "probable");
     await p.click("#fc-save"); await p.waitForTimeout(100); const refused = (await text(p, "#fc-msg")).includes("reason");
-    await p.selectOption("#fc-call", "renew"); await p.fill("#fc-reason", "Scenario: sponsor confident"); await p.click("#fc-save"); await p.waitForTimeout(250);
-    const saved = (await text(p, "#tl-forecast")).includes("Renew in full");
+    await p.fill("#fc-reason", "Scenario: sponsor confident"); await p.click("#fc-save"); await p.waitForTimeout(250);
+    const saved = (await text(p, "#tl-forecast")).includes("Renew at");
     const gapExpected = value(target, "churn") >= (D.settings.forecast_gap_share ?? 0.25) * target.arr;
     await tab(p, "mybook"); const row = await p.$eval(`#mb-port tr[data-id="${target.account_id}"]`, (tr) => tr.textContent);
     const ok = refused && saved && row.includes("≠ data") === gapExpected;
-    record("s04", ok, `no reason refused; 'renew in full' saved; '≠ data' ${gapExpected ? "shown" : "not shown"} as expected (data says ${money(value(target, "churn"))} at risk)`); await p.close();
+    record("s04", ok, `no reason refused; 'renew at today's ARR' saved; '≠ data' ${gapExpected ? "shown" : "not shown"} as expected (data says ${money(value(target, "churn"))} at risk)`); await p.close();
   });
   await run("s05", async () => {
     const p = await open(browser); await seg(p, { owner: "csm_mia" }); await tab(p, "mybook");
@@ -133,6 +137,7 @@ const due = (days) => new Date(Date.parse(D.as_of) + days * 864e5).toISOString()
     const acc = priya.find((a) => flag(a, "churn")) || priya[0];
     const p = await open(browser, { db: true }); await seg(p, { owner: "pm_priya" }); await goTo(p, acc.account_id);
     await p.fill("#ns-due", due(7)); await p.click("#ns-save"); await p.waitForTimeout(200);
+    await p.fill("#fc-amount", String(acc.arr)); await p.selectOption("#fc-sure", "probable");
     await p.fill("#fc-reason", "Scenario"); await p.click("#fc-save"); await p.waitForTimeout(200);
     const docs = await p.evaluate(() => Object.values(window.__docs));
     const tasks = D.tasks.filter((t) => t.account_id === acc.account_id);

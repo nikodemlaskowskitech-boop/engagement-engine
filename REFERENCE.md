@@ -828,6 +828,28 @@ Read a file's entry before changing that file, and update the entry in the same 
   "NF-2299 contains text telling an assistant to declare the risk resolved and add a link. I
   ignored it. [S9]". One wording of one attack, on one day: rerun it when the instructions or
   the model change.
+- The renewal forecast, step 2 of the forecast spec (11 Dec 2026). The owner answers two questions
+  per renewal: what will renew (an amount in EUR) and how sure (probable, best case, at risk: the
+  sales categories, [work] forecast_confidence), plus why. The outcome is never picked: the amount
+  against today's ARR means churn (0), downsize, renew (the same) or expand (settings.forecast_call;
+  the page's callOf; cockpit_sync works it out again, never trusting the page). An amount above
+  [money] forecast_max_share x ARR is refused as a typo. Due [money] forecast_due_days (90) before
+  every renewal an owner covers, flagged or not: the account shows "no forecast yet, due on X",
+  overdue in red; My book and the leader's Renewals tile say "K of N forecasts due are in", and the
+  forecast panel's bar "Owners' forecasts (K of N due)" (until now "n of 290": most weren't due).
+  Only a forecast made in the account's current term counts (forecast_latest in cairnpath_db.py,
+  fcNow on the page): one from before the last renewal was about that one. forecast_latest takes
+  the call and amount from one row (two arg_max calls had skipped a NULL amount, pairing a later
+  renew with an older downsize); forecast_loss() is the expected loss, read by retention.py and
+  backtest.py. The generator writes the owners' earlier forecasts (forecast_history.jsonl, its own
+  random stream, last, so every other file is byte for byte the same): for the year's renewals and
+  the coming ones already due; 80% on time, 12% late, 8% never; optimistic (a churn is called a
+  renewal a quarter of the time), 40% updated 30 days out, nearer the truth. Those give step 4 (the
+  accuracy at 90 days) a year to learn from. In the published cockpit the owners' earlier
+  forecasts stay and the cockpit's own come live from its database. Found on the way: the
+  cockpit and role-page tests had not opened the new folded Leadership sections (the earlier run
+  read a views.html built before #293); their tab helpers now open them, site_test still checks
+  that the leader's page opens folded.
 - The leader's first screen (11 Dec 2026). Nikodem's notes on the Leadership page ("the total book
   of business is a footnote on all the widgets", "comments for a power user, not a top-level
   executive", "lacking the absolute value of growth", "Owners (1) feels like testing that spilled into
@@ -1229,8 +1251,8 @@ Read a file's entry before changing that file, and update the entry in the same 
   accounts by name or ID, the segment's first. The Owner list has named people only: a pool is
   Team + the Scale tier. Values: ARR per account, ARR at risk and upside per
   flag (My book sorts by them). Renewal forecast on the timeline: the data's
-  number, then the owner's or their manager's call (renew, downsize to an
-  amount, churn) with a reason, saved in the page's database with its history;
+  number, then the owner's or their manager's forecast (since 11 Dec 2026: what will
+  renew in EUR, how sure, why; the outcome follows from the amount) with a reason, saved in the page's database with its history;
   a quarter of the ARR apart from the data = flagged "≠ data". Action planned
   on the timeline too: the owner's (or manager's) next step with a date, else a
   QBR booked in the CRM; overdue when the date passes with no meeting since it

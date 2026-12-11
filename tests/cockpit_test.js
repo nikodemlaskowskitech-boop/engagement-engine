@@ -60,7 +60,10 @@ const listAll = async (page, host) => {
   if (b && /Show all/.test(await b.textContent())) { await b.click(); await page.waitForTimeout(60); }
   return page.$$eval(`#${host} tbody tr`, (r) => r.length);
 };
-const tab = async (page, t) => { await page.click("#tab-" + t); await page.waitForTimeout(150); };
+// Leadership opens on its first screen with its sections folded (11 Dec 2026, site_test checks that):
+// these tests check what is inside them, so they open them all
+const tab = async (page, t) => { await page.click("#tab-" + t); await page.waitForTimeout(150);
+  if (t === "lead") await page.$$eval("#view-lead details.fold", (ds) => ds.forEach((d) => { d.open = true; d.dataset.touched = "1"; })); };
 const segment = async (page, values) => {
   await page.click("#seg-reset").catch(() => {});
   if (await page.isVisible("#seg-toggle") && !(await page.$eval("#segbar", (b) => b.classList.contains("open")))) await page.click("#seg-toggle");
@@ -244,13 +247,23 @@ const segment = async (page, values) => {
     check((await page.textContent("#tl-next")).includes("Test call"), "A next step saves and shows");
     check((await page.textContent("#tl-sum-line")).includes("Next:"), "The summary shows the next step");
 
+    // the forecast form (the forecast spec, step 2): an amount, how sure, why; the outcome follows from the amount
     await page.click("#fc-save"); await page.waitForTimeout(100);
+    check((await page.textContent("#fc-msg")).includes("Enter what will renew"), "A forecast without an amount is refused");
+    const maxShare = D.settings.forecast_max_share ?? 3;
+    await page.fill("#fc-amount", String(Math.round(pool.arr * maxShare + 1000))); await page.click("#fc-save"); await page.waitForTimeout(100);
+    check((await page.textContent("#fc-msg")).includes("between 0 and"), `An amount above ${maxShare} x ARR is refused (a typo)`);
+    await page.fill("#fc-amount", String(Math.round(pool.arr / 2)));
+    check((await page.textContent("#fc-means")).includes("a downsize"), "The outcome is worked out as they type: half the ARR means a downsize", await page.textContent("#fc-means"));
+    await page.click("#fc-save"); await page.waitForTimeout(100);
+    check((await page.textContent("#fc-msg")).includes("how sure"), "A forecast without how sure is refused");
+    await page.selectOption("#fc-sure", "at_risk"); await page.click("#fc-save"); await page.waitForTimeout(100);
     check((await page.textContent("#fc-msg")).includes("reason"), "A forecast without a reason is refused");
-    await page.selectOption("#fc-call", "downsize");
-    await page.fill("#fc-amount", String(Math.round(pool.arr * 2))); await page.fill("#fc-reason", "Test"); await page.click("#fc-save"); await page.waitForTimeout(100);
-    check((await page.textContent("#fc-msg")).includes("between"), "A downsize above today's ARR is refused");
-    await page.fill("#fc-amount", String(Math.round(pool.arr / 2))); await page.click("#fc-save"); await page.waitForTimeout(250);
-    check((await page.textContent("#tl-forecast")).includes("Downsize to"), "A forecast saves and shows");
+    await page.fill("#fc-reason", "Test"); await page.click("#fc-save"); await page.waitForTimeout(250);
+    check(/Downsize to .* · At risk/.test(await page.textContent("#tl-forecast")), "A forecast saves and shows, with how sure", await page.textContent("#tl-forecast"));
+    const fcDoc = await page.evaluate(() => Object.values(window.__docs).find((d) => d.kind === "forecast"));
+    check(fcDoc && fcDoc.call === "downsize" && fcDoc.confidence === "at_risk" && fcDoc.amount === Math.round(pool.arr / 2),
+      "The saved forecast carries the amount, how sure and the outcome it means", JSON.stringify(fcDoc));
 
     // the manager gives an open task to someone else
     const t = D.tasks.find((x) => x.action_status === "Open" && x.manager === "mgr_sophie");

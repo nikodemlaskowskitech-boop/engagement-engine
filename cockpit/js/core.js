@@ -24,6 +24,7 @@
   // a missing date (a CRM cell the engine couldn't read: flags.py data_gaps, 24 Nov 2026) is NaN
   // days, so it falls out of every window and comparison, and reads "date unknown"
   const day = (s) => s ? Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5 : NaN;
+  const isoOf = (n) => new Date(n * 864e5).toISOString().slice(0, 10);   // a day number back to 2026-12-11
   const yr4 = (s) => s ? s.slice(0, 4) : "";
   const byDate = (x, y) => (x || "9999").localeCompare(y || "9999");   // unknown dates last
   const TL_DAYS = 90;
@@ -122,10 +123,26 @@
     if (a.next_qbr_date && a.next_qbr_date > D.as_of) return { kind: "crm", type: "QBR", due: a.next_qbr_date, note: "booked in the CRM" };
     return null;
   };
-  const CALLS = { renew: "Renew in full", downsize: "Downsize", churn: "Churn" };
-  const callText = (f) => f.call === "downsize" && f.amount != null ? `Downsize to ${money(f.amount)}` : CALLS[f.call] || f.call;
-  // what the person expects to lose at renewal, next to what the data says
-  const expectedLoss = (a, f) => f.call === "churn" ? a.arr : f.call === "downsize" && f.amount != null ? Math.max(0, a.arr - f.amount) : 0;
+  // The owner's renewal forecast (the forecast spec, step 2, 11 Dec 2026): an amount, how sure,
+  // why. The outcome follows from the amount (settings.forecast_call, the same rule), never picked.
+  const CALLS = { renew: "Renew", downsize: "Downsize", churn: "Churn", expand: "Expand" };
+  const SURE = WORK.forecast_confidence || {};
+  const callOf = (amount, arr) => amount <= 0 ? "churn" : amount < arr ? "downsize" : amount === arr ? "renew" : "expand";
+  const callText = (f) => {
+    const sure = f.confidence && SURE[f.confidence] ? ` · ${SURE[f.confidence]}` : "";
+    if (f.confidence && f.amount != null)              // since 11 Dec 2026: every forecast has an amount
+      return (f.call === "churn" ? "Churn" : `${CALLS[f.call] || f.call} ${f.call === "renew" ? "at" : "to"} ${money(f.amount)}`) + sure;
+    return f.call === "downsize" && f.amount != null ? `Downsize to ${money(f.amount)}` : f.call === "renew" ? "Renew in full" : CALLS[f.call] || f.call;
+  };
+  // what the person expects to lose at renewal, next to what the data says (before 11 Dec 2026
+  // a churn or a renewal had no amount)
+  const expectedLoss = (a, f) => f.amount != null ? Math.max(0, a.arr - f.amount) : f.call === "churn" ? a.arr : 0;
+  // the latest forecast for the account's coming renewal: one made before its last renewal was about that one
+  const fcNow = (a) => (forecasts[a.account_id] || []).filter((f) => String(f.decided_at).slice(0, 10) >= String(a.contract_start || "")).slice(-1)[0];
+  // when it is due: [money] forecast_due_days before every renewal an owner covers
+  const FC_DUE = D.settings.forecast_due_days ?? 90;
+  const FC_TODAY = day(D.as_of) + 1;                    // the pipeline's today (RUN, defined later)
+  const fcDue = (a) => a.tier !== "Self-service" && a.renewal_date ? day(a.renewal_date) - FC_DUE : null;
   const dataRisk = (a) => valueOf(a.flags.find((x) => x.flag === "churn")) || 0;
   const forecastGap = (a, f) => {
     const mine = expectedLoss(a, f), data = dataRisk(a);

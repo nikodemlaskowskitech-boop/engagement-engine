@@ -264,7 +264,8 @@
         if (["forecast", "next_step", "handover_confirm", "decline", "outcome_check", "commitment", "commitment_close"].includes(v.kind)) fs.push(v);   // kept whatever the data
         else if (v.as_of === D.as_of) decisions[d.id] = v;           // task decisions on older data: ignored
       }
-      forecasts = groupForecasts(fs.filter((v) => v.kind === "forecast"));
+      // the owners' earlier forecasts (the CS history) stay; the cockpit's own come live from the database
+      forecasts = groupForecasts((D.forecasts || []).filter((f) => f.source !== "cockpit").concat(fs.filter((v) => v.kind === "forecast")));
       nextSteps = groupForecasts(fs.filter((v) => v.kind === "next_step"));
       handoverConfirms = groupForecasts(fs.filter((v) => v.kind === "handover_confirm"));
       declines = groupForecasts(fs.filter((v) => v.kind === "decline"));

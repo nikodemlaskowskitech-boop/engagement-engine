@@ -24,6 +24,8 @@ const meta = (f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8").match(
     p.on("console", (m) => { if (m.type() === "error" && !/ERR_|net::|fonts/.test(m.text())) errors.push(m.text()); });
     if (db) await p.addInitScript(FAKE_DB);
     await p.goto("file://" + path.join(DIR, f) + (hash ? "#" + hash : "")); await p.waitForTimeout(300);
+    // the leader's Leadership opens folded (11 Dec 2026, site_test checks that): these checks read inside
+    await p.$$eval("#view-lead details.fold", (ds) => ds.forEach((d) => { d.open = true; d.dataset.touched = "1"; }));
     return { p, errors };
   };
   console.log("\nEvery page opens, on its role's first tab, with only its tabs");
@@ -290,8 +292,10 @@ const meta = (f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8").match(
     const fcs = {}; for (const x of full.forecasts || []) (fcs[x.account_id] = fcs[x.account_id] || []).push(x);
     const ups = mine.filter((a) => day(a.renewal_date) > run && day(a.renewal_date) <= run + win);
     const up = ups.reduce((t, a) => t + a.arr, 0);
-    const loss = ups.reduce((t, a) => { const fc = (fcs[a.account_id] || []).slice(-1)[0], r = ((a.flags || []).find((x) => x.flag === "churn") || {}).value || 0;
-      return t + (!fc ? r : fc.call === "churn" ? a.arr : fc.call === "downsize" && fc.amount != null ? Math.max(0, a.arr - fc.amount) : 0); }, 0);
+    // the forecast for the coming renewal (made in the current term); since 11 Dec 2026 every one has an amount
+    const loss = ups.reduce((t, a) => { const fc = (fcs[a.account_id] || []).filter((x) => String(x.decided_at).slice(0, 10) >= a.contract_start).slice(-1)[0],
+      r = ((a.flags || []).find((x) => x.flag === "churn") || {}).value || 0;
+      return t + (!fc ? r : fc.amount != null ? Math.max(0, a.arr - fc.amount) : fc.call === "churn" ? a.arr : 0); }, 0);
     const bookGrr = 1 - full.retention.forecast.owner_loss / full.retention.forecast.up_for_renewal;
     check(tiles[0].v === eurTxt(arr) && tiles[0].r.startsWith(`${mine.length} account`), `${f}: My book ${eurTxt(arr)}, ${mine.length} accounts`, JSON.stringify(tiles[0]));
     check(tiles[1].v === eurTxt(risk), `${f}: ARR at risk ${eurTxt(risk)} (Act whole, Watch and Shelfware the unused part)`, JSON.stringify(tiles[1]));
@@ -509,6 +513,34 @@ const meta = (f) => JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8").match(
     check((await pins()).length === 2 && !(await shown()).note, "Sophie -> Lukas (same team): both pins travel, no note", JSON.stringify(await pins()));
     check(!errors.length, "no script error in the walkthrough", errors.join(" / "));
     await p.close(); server.close();
+  }
+  console.log("\nRenewal forecasts (the forecast spec, step 2, 11 Dec 2026): due 90 days before every renewal, the coverage honest");
+  {
+    const fc = full.retention.forecast, dueDays = full.settings.forecast_due_days;
+    const { p, errors } = await open("leader.html", "lead");
+    const tile = await p.$$eval("#ld-head-tiles .tile", (ts) => ts.map((t) => t.textContent).find((x) => x.startsWith("Renewals")) || "");
+    check(tile.includes(`${fc.due_with_call} of ${fc.due} forecasts due are in`),
+      `the leader's Renewals tile: ${fc.due_with_call} of ${fc.due} due are in, as retention.py counts them (the page works it out on its own)`, tile);
+    const bar = await p.textContent("#cs-fc").catch(() => "");
+    check(bar.includes(`Owners' forecasts (${fc.due_with_call} of ${fc.due} due)`), "the forecast panel says the same", bar.slice(0, 200));
+    // an account whose forecast is due and missing says so, with the date
+    const dayN = (d) => Date.parse(d + "T00:00:00Z") / 864e5, run = dayN(full.as_of) + 1;
+    const fcs = {}; for (const x of full.forecasts || []) (fcs[x.account_id] = fcs[x.account_id] || []).push(x);
+    const now = (a) => (fcs[a.account_id] || []).filter((x) => String(x.decided_at).slice(0, 10) >= a.contract_start).length;
+    const late = full.accounts.find((a) => a.tier !== "Self-service" && dayN(a.renewal_date) > run && dayN(a.renewal_date) - dueDays < run && !now(a));
+    const set = full.accounts.find((a) => a.tier !== "Self-service" && dayN(a.renewal_date) > run && now(a));
+    if (late) {
+      const q = await open("leader.html", late.account_id); await q.p.waitForTimeout(300);   // a fresh page: a hash alone doesn't reload it
+      const t = await q.p.textContent("#tl-forecast"); errors.push(...q.errors); await q.p.close();
+      check(/No forecast for this renewal yet: due \d+ days before it, on .*, overdue by \d+ days?\./.test(t), `${late.account_name}: no forecast, due ${dueDays} days before the renewal, overdue`, t);
+    } else check(true, "no renewal is missing its forecast in this data");
+    if (set) {
+      const q = await open("leader.html", set.account_id); await q.p.waitForTimeout(300);   // a fresh page: a hash alone doesn't reload it
+      const t = await q.p.textContent("#tl-forecast"); errors.push(...q.errors); await q.p.close();
+      check(/(Renew at|Downsize to|Expand to|Churn) .*· (Probable|Best case|At risk)/.test(t), `${set.account_name}: the owner's forecast shows its amount and how sure`, t.slice(0, 160));
+    }
+    check(!errors.length, "no script errors", errors.join(" / "));
+    await p.close();
   }
   await b.close();
   console.log(`\n${passed} passed, ${failed} failed`);
