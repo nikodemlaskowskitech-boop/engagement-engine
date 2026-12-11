@@ -1,11 +1,11 @@
-# Demo walkthrough (about 3½ minutes)
+# Demo walkthrough (about 3½ minutes, 4 with Ask AI)
 
 A script to say out loud, with the clicks in brackets. The numbers are from the
 demo data as of 18 Oct 2026, two years of history (the pages show the last year); after a regenerate, check them on the pages first.
 
-**Before you start:** open the cockpit on the leader's page, either the public
+**Before you start:** open the cockpit on the leader's page on the public
 site (https://cairnpath.nikodem-laskowski.com, no login, saves stay in your
-browser) or the published claude.ai cockpit. Clear any pins ("Whole book") and
+browser). Clear any pins ("Whole book") and
 use a full-width window. To show saving on the public site, switch to Mia or
 Sophie first: the leader's page has no forms.
 
@@ -87,6 +87,16 @@ for the forecast call. There's also an AI handover brief, built from support
 cases, emails and calls. Names are removed before the model sees anything, and
 every claim is cited."
 
+## 4b. Ask AI (30 s, optional)
+
+[Ask AI tab, signed out: the first saved answer, Nettle Foods]
+
+"The engine says Nettle Foods is an expansion: 89% of its contract, users up. Now I ask what
+the biggest risk before renewal is. The answer reads their tickets and emails too: a new VP
+comparing a competitor, and SSO blocking the 60 new users the expansion depends on. The data
+and the documents disagree, and it says so. Every line cites its source, names are removed
+before the model reads anything, and it ends with what to settle before the QBR, not a pitch."
+
 ## 5. A page per person (30 s)
 
 [Viewing as → Mia]
@@ -111,7 +121,9 @@ file. Change the settings, rerun, and compare."
 ## Variations
 
 - **Technical or TAM audience:** swap step 3 for 30 seconds on the threat model
-  (THREAT_MODEL.md): every way in, its control, and the test that proves it.
+  (THREAT_MODEL.md): every way in, its control, and the test that proves it. For an AI
+  audience: the prompt-injection test, a planted ticket telling the model to say all is well;
+  the model reported it instead of obeying, and two checks would have flagged it if it hadn't.
 - **Four stories, two years each** (24 Nov 2026; `tests/heroes_test.py` keeps them true after
   every regenerate). Pick the one that fits the audience:
   - *Nettle Foods* (growth): signed Dec 2024, expanded at its first renewal, a June wobble

@@ -44,7 +44,9 @@ technical depth is the proof.
 
 **Try it:** the live demo at https://cairnpath.nikodem-laskowski.com. The data is fake.
 Switch between Leader and CSM at the top (anyone else is under "More people"). On a manager's or CSM's page you can plan next steps
-and set forecasts, and what you save stays in your own browser.
+and set forecasts, and what you save stays in your own browser. The **Ask AI** tab shows three real
+answers about demo accounts, saved with their sources; asking your own takes an invite (the model
+costs money per question).
 
 A 3-minute walkthrough of the cockpit, with what to click and say: [DEMO.md](DEMO.md).
 
@@ -64,12 +66,19 @@ What we do, and don't do, to keep AI costs down, with the reason for each: [AI_C
 Every flag shows the numbers behind it (for example *"Utilisation 52%, then
 39%, then 27%"*), who it is routed to and what to do next.
 
-On top of the flags: a **cockpit** (one HTML page, nine tabs: leadership
-one-pager, each owner's morning page, the manager's task queue, account
-timelines, "did it work?"), **Slack task cards** with buttons that flow back as
-CS history, and two **AI features**, both privacy-first: a one-page QBR brief
-and a handover brief for a new account owner, written from support cases,
-emails and call transcripts, every claim cited and checked.
+On top of the flags: a **cockpit** (one HTML page per person: the leader's four places,
+Leadership, Operational, Did it work? and the account; a CSM's three, My book, My work and the
+account), **Slack task cards** with buttons that flow back as CS history, and **AI features**, all
+privacy-first, every claim cited and checked:
+
+- **Ask AI**: one question about one account, answered from the engine's numbers and the account's
+  own tickets, emails and call notes (retrieval, then the model). People's names are removed before
+  the model reads anything. The answer comes in a set shape: in short, why, what CS has done so
+  far, what to settle before the next meeting. Invite only, 20 questions a day each; every visitor
+  sees three saved answers.
+- **Briefs**: a one-page QBR brief and a handover brief for a new account owner, written only when
+  the admin asks.
+- **Search** over the documents (keywords and meaning), on the site and as an MCP server.
 
 ## Architecture
 
@@ -187,10 +196,13 @@ flowchart LR
 6. **Slack clicks** ("I'll take it", "Log call") go to their own small Lambda
    behind API Gateway and become CS history on the next run.
 7. **AI briefs** are written only when the admin asks (`request_briefs.py`).
-   Nothing a user clicks, uploads or saves can make the model run. The one
-   model call a visitor can cause is the public search's: their question turns
-   into a vector (Titan, a tiny fraction of a cent), throttled, cached, and
-   with a kill switch in settings.
+   Nothing a user clicks, uploads or saves can make a brief run. A visitor's search turns
+   into a vector (Titan, a tiny fraction of a cent), throttled, cached, and with a kill
+   switch in settings.
+8. **Ask AI** has its own API and function behind a sign-in (Cognito, invite only). The
+   admin makes each login from a laptop page with its own MFA sign-in; a revoke is refused
+   on the very next question. The function holds only the redacted documents, keeps counts,
+   never the question or the answer.
 
 ## Run it
 
@@ -258,7 +270,7 @@ working when one is missing.
 ## Security, in one table
 
 Every control is code, and every one has a test. The full list, with what each
-leaves open, is in [THREAT_MODEL.md](THREAT_MODEL.md) (16 threats).
+leaves open, is in [THREAT_MODEL.md](THREAT_MODEL.md) (27 threats).
 
 | Control | What it stops | Proven by |
 | --- | --- | --- |
@@ -270,7 +282,9 @@ leaves open, is in [THREAT_MODEL.md](THREAT_MODEL.md) (16 threats).
 | Never trust the page | Bad or forged cockpit decisions; one bad row stopping the pipeline | `tests/cockpit_sync_test.py` |
 | Redaction + leak check before the model | People's names, emails or phones reaching the model | `tests/handover_test.py`, `tests/leak_check_test.py` ([PRIVACY.md](PRIVACY.md)) |
 | Secrets in `.env` / Parameter Store only; push protection | A key in the code, a log or the public repo | `tests/put_key_test.py`, GitHub push protection |
-| IAM Access Analyzer, GuardDuty (trial) | Something reachable from outside; odd activity in the account | `access_report.py` (baseline: 0), `guardduty_report.py` |
+| Ask AI: invite-only sign-in, a blocked list read on every question, 20 a day each | A stranger or a revoked reviewer asking, or running up the bill | `tests/ask_lambda_test.py`, `tests/admin_lambda_test.py`; revoke tested live (11 Dec 2026) |
+| Prompt injection: documents are data, an attempt is reported, links flagged, text only | A ticket that tells the model to say all is well, drop its sources or add a link | `tests/injection_test.py` (a planted ticket; held against the real model, 11 Dec 2026) |
+| IAM Access Analyzer, GuardDuty | Something reachable from outside; odd activity in the account | `access_report.py` (baseline: 0), `guardduty_report.py` |
 
 No console access for anyone: everything is deployed with `cdk deploy` and read
 back with scripts.
@@ -280,8 +294,9 @@ back with scripts.
 | What | Cost | Control |
 | --- | --- | --- |
 | AWS (Lambdas, S3, API Gateway, Athena, KMS key) | About $2 a month | Cost Anomaly Detection emails when a day's spend jumps (from $5); Athena cancels a query scanning over 1 GB |
-| GuardDuty | Free trial to about 5 Dec 2026 | Keep-or-switch-off decision on 1 Dec, from weekly reports |
+| GuardDuty | Kept after its free trial (about 5 Dec 2026) | Only the plans this stack needs; its cost shows in the bill and the anomaly emails |
 | AI briefs (Claude API) | About 3 cents per handover brief | A budget per feature checked **before** every call ($2 QBR, $3 handover a month); every call in the AI spend ledger (`python llm.py --spend`, Athena table `ai_spend`); briefs only on the admin's request; a cache that rewrites only when the context changed; a $10 limit on the Anthropic account as the ceiling |
+| Ask AI (Claude API) | About 2 cents a question | Invite only, 20 questions a day each, its own budget and ledger; the Anthropic account is prepaid with auto-reload off, so the balance is a hard cap |
 
 AWS's anomaly emails can't see the Anthropic bill, which is why the AI spend has
 its own ledger and budgets.
