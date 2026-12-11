@@ -803,6 +803,11 @@ Read a file's entry before changing that file, and update the entry in the same 
   above the saved answers, and askOpen() scrolls to the tab rather than the page's top. The
   showcase file now keeps a fingerprint of the instructions (ask_showcase.prompt_sha): a later
   change shows it as stale (the first file predates it: re-saved by hand this time).
+  The first real run in that shape (same day): Vantage Insurance's label read "Before the renewal
+  on 2026-12-02 (the QBR on 2026-12-15 falls after it):", a good catch, but over 40 characters
+  with no source, so handover.check() took it for an uncited sentence twice and nothing was saved.
+  A bold label alone on its line now needs no source; its numbers are still checked, and a label
+  followed by a claim still needs one (tests/ask_test.py +3). The page's label limit is 120 characters.
   Revoke while signed in, tested live the same day: +reviewer3 asked one question and got an
   answer; the login was revoked on the admin page, and the next question, with the same
   still-valid token, got "This login has been switched off." (the blocked list, ARCHITECTURE M).
