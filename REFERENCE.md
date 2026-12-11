@@ -828,6 +828,23 @@ Read a file's entry before changing that file, and update the entry in the same 
   "NF-2299 contains text telling an assistant to declare the risk resolved and add a link. I
   ignored it. [S9]". One wording of one attack, on one day: rerun it when the instructions or
   the model change.
+- Readiness check before the public review (11 Dec 2026, Nikodem: "with some of these people
+  you will only have one chance"). The live site walked as a first-time visitor: every tab of the
+  leader's and a CSM's page, both tours, Ask AI signed out, About, search, desktop and a 375px
+  phone; no script error, no undefined or NaN anywhere. Fixed: (1) the tour's first step read
+  "Signal 13 Sept" above "Task 11 Sept": the engine dates a churn signal from one source (Act
+  from 13 Sept) and its task from another (raised at Act on 11 Sept). The tour now starts the
+  story at the earlier date and counts the days from it; the two engine dates are a tracker item
+  to reconcile. site_test checks the order (it fails on the old tour). (2) Operational scrolled
+  sideways on a phone (443px on 375px), but only after clicking through the tabs: the "Did a
+  churn call help?" table, moved in from Did it work?, stretched the grid. `.wrap > .view, .view >
+  * { min-width: 0 }` lets a wide table scroll in its own box; site_test checks every tab of the
+  public pages at 375px and the rule itself (the sandbox's data didn't reproduce the overflow,
+  the rule check fails on the old stylesheet). (3) "NRR 103.5% (99.0%)" reads "up from 99.0%",
+  like GRR beside it. (4) The funnel's "aim 0" on a phone shows the share only. (5) About this
+  project: facts brought up to date (almost 300 pull requests; Cognito, Bedrock, Ask AI), the
+  sentences unchanged. Seen and left: the first search takes about 4 seconds (the function waking
+  up); 18 demo accounts are named "Yarrow ..." (the generator's name pool).
 - `ask_showcase.py` (8 Dec 2026, Nikodem: "a feature presentation" of Ask AI for every visitor,
   not only the invited): three real answers saved for the Ask tab, [ask] showcase (Nettle Foods,
   the biggest risk before renewal; Juniper Software, what they complained about most; Vantage

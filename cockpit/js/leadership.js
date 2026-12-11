@@ -176,7 +176,7 @@
     const COST = D.settings.cs_cost_per_head || 0;
     const who = segd ? segName() + ": " : "";
     $("cs-finding").textContent = start
-      ? `${who}GRR ${pct1(grr)} this year${!segd && prior ? `, up from ${pct1(prior.grr)} the year before` : ""}; NRR ${pct1(nrr)}${!segd && prior ? ` (${pct1(prior.nrr)})` : ""}. Renewals at risk in the next two quarters: ${money(fData)}, ${(fData / Math.max(1, point)).toFixed(1)} points of GRR.`
+      ? `${who}GRR ${pct1(grr)} this year${!segd && prior ? `, up from ${pct1(prior.grr)} the year before` : ""}; NRR ${pct1(nrr)}${!segd && prior ? `, ${nrr >= prior.nrr ? "up" : "down"} from ${pct1(prior.nrr)}` : ""}. Renewals at risk in the next two quarters: ${money(fData)}, ${(fData / Math.max(1, point)).toFixed(1)} points of GRR.`
       : `${segName()}: no customers in this segment on the first day of the year.`;
     $("cs-sub").textContent = `${cohort.length} customers on ${fmtFull(y.period_start || D.as_of)}, ${money(start)} ARR between them; new logos count in neither number. All of it licence revenue (committed volume and add-ons): no services in this book.`;
     $("cs-tiles").innerHTML =
