@@ -114,6 +114,15 @@ shaped = ("**In short:** A new buyer prefers another tool and wants a demo befor
           "**Not in the sources:** what the ticket says.")
 c = handover.check(shaped, "2027-01-16", {"E2", "E3", "DATA"})
 check(not c["uncited_sentences"] and not c["unknown_citations"], "an answer in that shape passes the checks (a label alone on its line needs no source)", c)
+# 11 Dec 2026, the first real run in that shape: a long label ("Before the renewal on 2026-12-02
+# (the QBR on 2026-12-15 falls after it):") was taken for an uncited sentence, twice, and nothing saved
+long_label = shaped.replace("**Before the renewal on 2027-01-16:**", "**Before the renewal on 2026-12-02 (the QBR on 2026-12-15 falls after it):**")
+c = handover.check(long_label, "2026-12-02 2026-12-15", {"E2", "E3", "DATA"})
+check(not c["uncited_sentences"], "a long label alone on its line isn't an uncited sentence", c)
+c = handover.check(long_label, "2026-12-02", {"E2", "E3", "DATA"})
+check(c["unverified_numbers"] == ["2026-12-15"] or "15" in "".join(c["unverified_numbers"]), "...its numbers are still checked", c)
+c = handover.check("**In short:** they are leaving for a competitor next month, says nobody.", "", {"DATA"})
+check(c["uncited_sentences"], "a bold label with a claim after it still needs a source", c)
 
 print("\nThe answer")
 first = r["asked"].split(" unhappy")[0].replace("Is ", "")       # the label the question got, e.g. Customer C

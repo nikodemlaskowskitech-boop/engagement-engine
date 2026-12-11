@@ -153,7 +153,7 @@
     const html = [], items = [];
     const flush = () => { if (items.length) html.push(`<ul>${items.splice(0).map((i) => `<li>${i}</li>`).join("")}</ul>`); };
     for (const raw of String(text || "").split(/\n+/)) {
-      const line = esc(raw.trim()).replace(/^\*\*([^*]{1,60}?:)\*\*/, "<b>$1</b>");
+      const line = esc(raw.trim()).replace(/^\*\*([^*]{1,120}?:)\*\*/, "<b>$1</b>");
       if (!line) continue;
       if (/^[-•] /.test(line)) { items.push(line.slice(2)); continue; }
       flush(); html.push(`<p>${line}</p>`);

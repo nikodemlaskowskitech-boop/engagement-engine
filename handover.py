@@ -379,6 +379,9 @@ def check(brief, sent, ids):
         s = line.strip(" -*")
         honest_gap = s.lower().startswith("not in the sources")   # saying what's missing needs no source
         honest_gap = honest_gap or s.rstrip().endswith("?")       # a question for the previous owner asserts nothing (16 Nov 2026)
+        # a bold label alone on its line ("**Before the renewal on 2026-12-02 (the QBR falls after
+        # it):**") heads the bullets under it; its numbers are still checked below (11 Dec 2026)
+        honest_gap = honest_gap or re.fullmatch(r"\*\*[^*]+:\*\*", line.strip()) is not None
         if len(s) > 40 and not s.startswith("#") and not honest_gap and not re.search(r"\[[A-Z0-9, ]+\]", s):
             uncited.append(s[:120])
     numbers = sorted((x for x in numbers_in(brief) - numbers_in(sent) if float(x) > 3), key=float)
