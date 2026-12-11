@@ -746,6 +746,11 @@ audit_key = "state/admin/audit.jsonl"        # every create, extend, revoke, res
 role_name = "cairnpath-admin-fn"   # fixed, so the data bucket can name it without the stacks depending on each other
 login_prefix = "cairnpath-admin-k7q2"   # its own sign-in page, apart from the CS team's
 page_port = 8765              # admin.py serves the page at http://localhost:<this>/ (the only address it accepts)
+# A name easier to type (11 Dec 2026): http://admin.cairnpath.test:8765, once one line in the
+# laptop's hosts file points it at 127.0.0.1 (added by hand as administrator: REFERENCE.md, admin.ps1).
+# admin.py answers it with a redirect to localhost: the sign-in may only come back to http://localhost
+# (Cognito takes plain http for localhost alone). .test is reserved (RFC 6761): never a real domain.
+page_name = "admin.cairnpath.test"
 rate_per_second = 1           # the admin API, throttled at the gateway
 burst = 3
 expire_cron = "17 5 * * ? *"  # the daily expiry, UTC (EventBridge's six fields)

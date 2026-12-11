@@ -690,6 +690,24 @@ Read a file's entry before changing that file, and update the entry in the same 
   Built only with [aws] site and site_domain on (26 Nov 2026): infra_test's "site = false" build
   found an Ask API left behind without a site; the live stack (site on) was never affected.
   First deploy 26 Nov 2026: security_check.py 64 of 64.
+- `admin.ps1` and the friendly name (11 Dec 2026, Nikodem: "sign in to Amazon, run the python,
+  the terminal: a bit clunky"). One double-click: `.\admin.ps1 -Install` once puts a "Cairnpath
+  admin" shortcut on the desktop (powershell -ExecutionPolicy Bypass -File admin.ps1: for that run
+  only, the machine's policy is never changed). Each run: the venv; the page already open? show it;
+  `aws sts get-caller-identity` fails (the sign-in expired)? `aws login`, else skipped; then
+  `python admin.py`. Errors wait for Enter, so the window doesn't vanish with the reason. Judged by
+  exit codes ($ErrorActionPreference "Continue"): under "Stop", Windows PowerShell 5.1 turns a
+  program's error output sent to $null into a script-ending error, so the expired check would crash
+  exactly when it matters. The friendly name, [admin] page_name = admin.cairnpath.test: one hosts-file
+  line, added by hand as administrator (C:\Windows\System32\drivers\etc\hosts:
+  `127.0.0.1  admin.cairnpath.test`, then `ipconfig /flushdns`). The hosts file is read before any
+  DNS server, so the name never leaves the laptop. DNS maps a name to an address, never to a port:
+  the address stays http://admin.cairnpath.test:8765. admin.py answers that name with a 302 to
+  http://localhost:8765/ and serves nothing under it. Cognito takes plain http callbacks for
+  localhost only, and the PKCE secret lives in that origin's sessionStorage. Any other Host is still
+  refused (DNS rebinding). .test is reserved (RFC 6761), unlike .local (mDNS). Tests:
+  tests/admin_ps1_test.py (the script read as text: the sandbox has no PowerShell) and
+  tests/admin_page_test.js (+2: the redirect, nothing like the name).
 - `admin.py` + `admin/` (30 Nov 2026, the Ask box, step 4c): the admin page, on the laptop only.
   `python admin.py` reads the CairnpathAdmin outputs (needs aws login), serves admin.html,
   admin.js and admin.css at http://localhost:[admin] page_port/ and opens the browser; the page

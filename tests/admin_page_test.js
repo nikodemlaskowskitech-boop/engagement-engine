@@ -37,6 +37,11 @@ const get = (port, host) => new Promise((res) => http.get({ host: "127.0.0.1", p
   check(ok.status === 200 && ok.body.includes(CLIENT) && !ok.body.includes("__CONFIG__"), "serves the page with its settings", ok.status);
   check((await get(port, `evil.example:${port}`)).status === 403 && (await get(port, `127.0.0.1:${port}`)).status === 403,
         "any other Host is refused (a domain pointed at 127.0.0.1 can't reach it)");
+  const named = await get(port, `admin.cairnpath.test:${port}`);
+  check(named.status === 302 && named.headers.location === `http://localhost:${port}/` && !named.body,
+        "the friendly name ([admin] page_name) only redirects to localhost, where the sign-in returns", named.status + " " + named.headers.location);
+  check((await get(port, `cairnpath.test:${port}`)).status === 403 && (await get(port, `admin.cairnpath.test.evil.example:${port}`)).status === 403,
+        "...that exact name only, nothing like it");
   check(policy.includes("connect-src https://admin-api.example.test https://admin-login.example.test;") && policy.includes("script-src 'self'")
         && policy.includes("frame-ancestors 'none'") && !policy.includes("unsafe"), "the page may call the API and the sign-in page only, its own script only", policy);
   check(ok.headers["cache-control"] === "no-store", "never cached");
