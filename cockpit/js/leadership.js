@@ -82,6 +82,9 @@
     // too (by team, 22 Nov 2026), so the role decides, not the data
     const leader = !!(RET && c) && (!PAGE || !PAGE.role || PAGE.role === "leader");
     box.hidden = !leader; $("ld-intro").hidden = leader;
+    // the leader read GRR, NRR and the risk at the top: the sections don't say them again (12 Dec 2026,
+    // Nikodem: section 1 opened on the same numbers twice). A manager's page keeps them: no head there.
+    $("cs-finding").hidden = leader; $("ld-finding").hidden = leader; $("cs-tiles").classList.toggle("dedup", leader);
     for (const d of document.querySelectorAll("#view-lead details.fold")) if (!d.dataset.touched) d.open = !leader;
     if (!leader || !l) return;
     const who = segOn() ? segName() + ": " : "";
@@ -102,14 +105,15 @@
       // honest until owners forecast every renewal (the forecast spec, steps 2-3): coverage, not a fake total
       tile("Renewals, next 6 months", money(c.aheadArr), `${plural(c.aheadN, "renewal")} · ${c.dueIn} of ${c.due} forecasts due are in`, false);
     $("ld-q1-finding").textContent = c.start
-      ? `Churn took ${money(c.churned)} and downsell ${money(c.down)}; expansion added ${money(c.up)}. ${c.teams || ""}`.trim()
+      ? `Of the ${money(c.start)} we started the year with, churn took ${money(c.churned)} and downsell ${money(c.down)}; expansion added ${money(c.up)}.`
       : "No customers here on the first day of the year.";
-    $("ld-q2-finding").textContent = `${money(l.atRisk)} at risk across ${plural(l.churnN, "account")}${conc}.` +
-      (g.n ? ` ${money(g.inPlay)} of growth in play across ${plural(g.n, "account")}; ${g.done} of ${g.n} already raised with the customer.` : "") +
-      ` The engine expects ${money(c.fData)} of the ${money(c.aheadArr)} renewing in the next six months to be at risk.`;
-    $("ld-q3-finding").textContent = (c.kIn != null && c.kLate != null && !c.fewCalls
-      ? `Customers reached in time (${REACH_TEXT}) kept ${pct1(c.kIn)} of their revenue at renewal, against ${pct1(c.kLate)} for the rest. ` : "") +
-      (l.act ? `Today ${l.act - l.actPlanned} of the ${l.act} customers who need a call now have nothing planned.` : "No customer needs a call right now.");
+    // one finding per section (cs-cockpit-standards: one proposition); the rest lives in its panels
+    $("ld-q2-finding").textContent = g.n
+      ? `Against the ${money(l.atRisk)} at risk, ${money(g.inPlay)} of growth is in play across ${plural(g.n, "account")}; ${g.done} of ${g.n} already raised with the customer.`
+      : `${money(l.atRisk)} at risk across ${plural(l.churnN, "account")}${conc}.`;
+    $("ld-q3-finding").textContent = c.kIn != null && c.kLate != null && !c.fewCalls
+      ? `Customers reached in time (${REACH_TEXT}) kept ${pct1(c.kIn)} of their revenue at renewal, against ${pct1(c.kLate)} for the rest.`
+      : l.act ? `Today ${l.act - l.actPlanned} of the ${l.act} customers who need a call now have nothing planned.` : "No customer needs a call right now.";
     $("ld-q4-finding").textContent = ($("sg-cohort") || {}).textContent || "";
   }
   // a folded section remembers that the reader opened or closed it (a redraw never undoes it)

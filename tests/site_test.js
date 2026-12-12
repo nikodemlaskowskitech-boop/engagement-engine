@@ -346,6 +346,21 @@ print(json.dumps(r))`;
       check(h.open.length === 4 && h.open.every((o) => !o) && h.height < 2000, `the leader's page: every section closed, the first screen short (${Math.round(h.height)} px; it was 6,400)`);
       check(!/data's rule|the flags|segment bar/.test(h.story + h.q.join(" ")), "no engine words in the story or the findings");
       await pl.click("#ld-q1 > summary"); await pl.waitForTimeout(200);
+      // 12 Dec 2026 (Nikodem's screenshot): section 1 opened on GRR and NRR again, its headline overlapping
+      // the line under it. The leader read those at the top: an opened section says each thing once
+      const o = await pl.evaluate(() => {
+        const vis = (el) => el && !el.hidden && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().height > 0;
+        const kids = [...document.querySelectorAll("#ld-q1 > :not(summary), #ld-q2 > :not(summary)")].filter(vis);
+        let overlap = 0;
+        for (let i = 1; i < kids.length; i++) overlap = Math.max(overlap, kids[i - 1].getBoundingClientRect().bottom - kids[i].getBoundingClientRect().top);
+        const tiles = [...document.querySelectorAll("#cs-tiles .tile")].filter(vis).map((t) => t.querySelector(".k").textContent);
+        return { overlap, tiles, csFinding: vis(document.getElementById("cs-finding")), ldFinding: vis(document.getElementById("ld-finding")),
+          first: (kids[0] || {}).textContent || "", q1: document.getElementById("ld-q1-finding").textContent };
+      });
+      check(!o.csFinding && !o.ldFinding && !o.tiles.some((t) => /revenue retention/.test(t)),
+        "an opened section doesn't repeat the first screen: no GRR/NRR headline or tiles, no risk headline", JSON.stringify(o));
+      check(o.overlap <= 1, `nothing in an opened section overlaps the line above it (${Math.round(o.overlap)} px)`);
+      check(/Where the year's ARR went/.test(o.first) && (o.q1.match(/\. /g) || []).length === 0, "section 1 opens on where the revenue went, its finding one sentence", o.q1);
       const bar = await pl.$("#cs-bridge .hbars [role=button], #cs-bridge .hbars button, #cs-bridge .hbars .row.click");
       if (bar) { await bar.click(); await pl.waitForTimeout(300); }
       check(!bar || (await pl.evaluate(() => !!document.getElementById("cs-list-panel").closest("#ld-q1") && !document.getElementById("cs-list-panel").hidden)),

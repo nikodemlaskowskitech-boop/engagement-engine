@@ -828,6 +828,13 @@ Read a file's entry before changing that file, and update the entry in the same 
   "NF-2299 contains text telling an assistant to declare the risk resolved and add a link. I
   ignored it. [S9]". One wording of one attack, on one day: rerun it when the instructions or
   the model change.
+- Opened sections say each thing once (12 Dec 2026, Nikodem's screenshot of section 1 opened: GRR and
+  NRR a second time, the headline overlapping the line under it). On the leader's page the sections no
+  longer repeat the first screen: #cs-finding, #ld-finding and the GRR and NRR tiles are hidden there (a
+  manager's page, with no head, keeps them). Section 1 opens on where the year's ARR went; each
+  section's finding is one sentence (q1 the bridge, q2 the risk against the growth in play, q3 reached
+  in time). The overlap: .sub tucks under a finding with -10px, meant for the view's grid gap; inside a
+  fold it now sits at 0. site_test checks both (no repeat, nothing overlapping in sections 1 and 2).
 - The renewal forecast, step 2 of the forecast spec (11 Dec 2026). The owner answers two questions
   per renewal: what will renew (an amount in EUR) and how sure (probable, best case, at risk: the
   sales categories, [work] forecast_confidence), plus why. The outcome is never picked: the amount
