@@ -168,6 +168,8 @@ details.fold > summary .finding { margin: 0; max-width: 75ch; }
 details.fold > summary .more { color: var(--accent); font-size: 0.9rem; }
 details.fold > summary .more::before { content: "+ "; } details.fold[open] > summary .more::before { content: "− "; }
 details.fold[open] > summary { margin-bottom: 10px; }
+details.fold > .sub { margin-top: 0; }          /* .sub tucks under a finding in the view's grid; a fold has no gap to tuck into */
+#cs-tiles.dedup > .tile:nth-child(-n+2) { display: none; }   /* GRR and NRR: already on the leader's first screen */
 #cs-method-panel > summary { cursor: pointer; list-style: none; } #cs-method-panel > summary h2 { display: inline; }
 #cs-method-panel > summary::before { content: "+ "; color: var(--ink-3); } #cs-method-panel[open] > summary::before { content: "− "; }
 .ask-way-in { margin: 0 0 12px; }

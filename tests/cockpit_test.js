@@ -903,7 +903,8 @@ const segment = async (page, values) => {
     const fnd = await page.textContent("#cs-finding");
     check(fnd.includes(`GRR ${p1(Y.grr)}`) && fnd.includes(`NRR ${p1(Y.nrr)}`) && (!P || fnd.includes(p1(P.grr))),
       "business case: the headline says this year's GRR and NRR and the year before's", fnd);
-    const tiles = await page.innerText("#cs-tiles");
+    // the leader's GRR and NRR tiles are on the first screen since 12 Dec 2026 (section 1 doesn't repeat them)
+    const tiles = (await page.innerText("#ld-head-tiles")) + (await page.innerText("#cs-tiles"));
     const book = D.accounts.reduce((t, a) => t + a.arr, 0);
     check(tiles.includes(p1(Y.grr)) && tiles.includes(p1(Y.nrr)), "business case: the tiles match the export");
     // every clickable bar lists that many accounts
@@ -946,7 +947,7 @@ const segment = async (page, values) => {
     await segment(page, { tier: "Enterprise" });
     const ent = R.cohort.filter((r) => { const a = D.accounts.find((x) => x.account_id === r[0]) || (D.history.off_book.find((x) => x.account_id === r[0])); return a && a.tier === "Enterprise"; });
     const eg = ent.reduce((t, r) => t + Math.min(r[2], r[3]), 0) / sumC(ent, 2);
-    const et = await page.innerText("#cs-tiles");
+    const et = (await page.innerText("#ld-head-tiles")) + (await page.innerText("#cs-tiles"));   // the first screen follows the segment
     check(et.includes(p1(eg)), `business case, Enterprise: GRR ${p1(eg)} from the Enterprise cohort`, et.slice(0, 80));
     check(/isn't split by segment/.test(await page.textContent("#cs-bridge-note")), "business case: the year before isn't split by segment, and says so");
     check(!errors.length, "no script errors on the business case", errors.join("; "));
